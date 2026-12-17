@@ -1,0 +1,286 @@
+"""The mission loop: start pose to goal, unattended, on the map the rover builds itself.
+
+The policy is deliberately plain, because every part of it has to be explainable when a mission
+fails: plan to the goal if the map has a route, otherwise explore the cheapest frontier; follow the
+plan with a pure-pursuit carrot and an arc planner that will not drive the body within its own
+radius of anything; turn in place when every arc is refused; and, when the rover has made no
+progress toward the goal for a while, leave the pocket it is in instead of replanning inside it.
+"""
+import math
+import time
+from collections import deque
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from . import (gridops, lidar as lidar_mod, odometry as odo_mod, plan,
+               slam as slam_mod, world as world_mod)
+
+DT = 0.1
+MAX_STEPS = 900
+ARRIVE_M = 0.35
+REPLAN_EVERY = 20
+BLOCKED_REPLAN = 7
+MAP_CLEAR_REFRESH = 10
+
+
+@dataclass
+class Config:
+    """Everything a mission is allowed to depend on, so a mission is reproducible from its config."""
+
+    world: int = 1
+    seed: int = 0
+    clutter: float = 1.0
+    range_noise_m: float = 0.02
+    dropout_p: float = 0.02
+    odo_scale_error: float = 0.03
+    odo_slip_radps: float = 0.004
+    movers: int = 3
+    use_slam: bool = True
+    v_max: float = 0.8
+    robot_radius_m: float = world_mod.ROVER_RADIUS_M
+    beams: int = 180
+    max_steps: int = MAX_STEPS
+    stuck_window: int = 60
+    stuck_progress_m: float = 0.15
+    escape_steps: int = 80
+    use_escape: bool = True
+    debug: bool = False
+
+
+@dataclass
+class Result:
+    """One mission, in the terms the README quotes."""
+
+    world: int = 0
+    seed: int = 0
+    success: bool = False
+    failure: str = ""
+    steps: int = 0
+    time_s: float = 0.0
+    path_m: float = 0.0
+    reference_m: float = float("nan")
+    path_ratio: float = float("nan")
+    final_dist_m: float = float("nan")
+    pose_error_m: float = float("nan")
+    heading_error_rad: float = float("nan")
+    loop_closures: int = 0
+    match_failures: int = 0
+    rebuilds: int = 0
+    map: dict = field(default_factory=dict)
+    counters: dict = field(default_factory=dict)
+    cpu_s: float = 0.0
+    cpu_per_op_s: float = float("nan")
+    trace: list = field(default_factory=list)
+    decisions: list = field(default_factory=list)
+
+
+def _turn_sign(pose, carrot):
+    if carrot is None:
+        return 1.0
+    d = odo_mod.wrap(math.atan2(carrot[1] - pose[1], carrot[0] - pose[0]) - pose[2])
+    return 0.7 if d >= 0.0 else -0.7
+
+
+def _escape_path(front, pose_est, world, robot_r):
+    """A route out of the pocket: the reachable known-free spot with the most room around it."""
+    cell = world.cell_m
+    occ = front.map.occupied_mask()
+    unknown = front.map.unknown_mask()
+    free = plan.plan_free_mask(occ, unknown, cell, robot_r, world.goal, pose_est)
+    rover_cell = (int(pose_est[1] / cell), int(pose_est[0] / cell))
+    if not (0 <= rover_cell[0] < free.shape[0] and 0 <= rover_cell[1] < free.shape[1]):
+        return None
+    from_rover = gridops.geodesic(free, rover_cell)
+    lo, hi = 1.5 / cell, 3.0 / cell
+    cand = free & (from_rover >= lo) & (from_rover <= hi)
+    if not cand.any():
+        return None
+    known_free = front.map.known_free_mask().astype(np.float64)
+    k = int(round(1.0 / cell))
+    pad = np.pad(known_free, k, mode="constant")
+    sat = pad.cumsum(0).cumsum(1)
+    ii, jj = np.nonzero(cand)
+    room = np.zeros(len(ii))
+    for t in range(len(ii)):
+        i, j = int(ii[t]), int(jj[t])
+        room[t] = (sat[i + 2 * k, j + 2 * k] - sat[i, j + 2 * k]
+                   - sat[i + 2 * k, j] + sat[i, j])
+    ys = (ii + 0.5) * cell
+    xs = (jj + 0.5) * cell
+    turn = np.abs(np.arctan2(ys - pose_est[1], xs - pose_est[0]) - pose_est[2])
+    score = room - 3.0 * turn
+    order = np.argsort(-score)[:25]
+    for t in order:
+        p = plan.astar(free, rover_cell, (int(ii[t]), int(jj[t])))
+        if p is not None and len(p) > 3:
+            return p
+    return None
+
+
+def run_mission(cfg):
+    t_cpu = time.process_time()
+    world = world_mod.generate(cfg.world, clutter=cfg.clutter, n_movers=cfg.movers)
+    ld = lidar_mod.Lidar(beams=cfg.beams, range_noise_m=cfg.range_noise_m,
+                         dropout_p=cfg.dropout_p, seed=cfg.seed + 1000)
+    front = slam_mod.Slam(world.size_m, world.cell_m, ld, robot_radius_m=cfg.robot_radius_m)
+    odo = odo_mod.Odometry(seed=cfg.seed + 7, scale_error=cfg.odo_scale_error,
+                           slip_sigma_radps=cfg.odo_slip_radps)
+    local = plan.LocalPlanner(v_max=cfg.v_max, robot_radius_m=cfg.robot_radius_m, dt=DT)
+
+    pose_true = world.start
+    ranges, valid = ld.scan(world, pose_true, world.movers)
+    front.initialise(pose_true, ranges, valid, 0)
+    odo_pose = pose_true
+
+    res = Result(world=cfg.world, seed=cfg.seed, reference_m=world.reference_m)
+    cnt = {"plans": 0, "plans_to_goal": 0, "plans_to_frontier": 0, "plans_failed": 0,
+           "steps_blocked": 0, "steps_recovery": 0, "turns_in_place": 0, "escapes": 0,
+           "escape_steps": 0, "replans_after_block": 0}
+
+    path = None
+    path_is_goal = False
+    escape_path = None
+    escape_left = 0
+    blocked = 0
+    recovery = 0
+    map_clear = None
+    clear_age = MAP_CLEAR_REFRESH
+    last_rebuilds = -1
+    path_len = 0.0
+    hist = deque()
+    step = 0
+
+    for step in range(cfg.max_steps):
+        pose_est = front.pose
+        goal = world.goal
+        dist_goal = math.hypot(pose_est[0] - goal[0], pose_est[1] - goal[1])
+        cell = world.cell_m
+
+        need_plan = (path is None or step % REPLAN_EVERY == 0 or blocked >= BLOCKED_REPLAN)
+        if need_plan and escape_left == 0:
+            occ = front.map.occupied_mask()
+            unknown = front.map.unknown_mask()
+            free = plan.plan_free_mask(occ, unknown, cell, cfg.robot_radius_m, goal, pose_est)
+            rover_cell = (int(pose_est[1] / cell), int(pose_est[0] / cell))
+            goal_cell = (int(goal[1] / cell), int(goal[0] / cell))
+            path = plan.astar(free, rover_cell, goal_cell)
+            path_is_goal = path is not None
+            if path is not None:
+                cnt["plans"] += 1
+                cnt["plans_to_goal"] += 1
+            else:
+                ft = plan.frontier_target(free, unknown, cell, rover_cell, goal)
+                path = plan.astar(free, rover_cell, ft) if ft is not None else None
+                path_is_goal = False
+                if path is not None:
+                    cnt["plans"] += 1
+                    cnt["plans_to_frontier"] += 1
+                else:
+                    cnt["plans_failed"] += 1
+            if blocked >= BLOCKED_REPLAN:
+                cnt["replans_after_block"] += 1
+            blocked = 0
+
+        hist.append((step, dist_goal))
+        while hist and step - hist[0][0] > cfg.stuck_window:
+            hist.popleft()
+        # Only a run with a goal route can be "stuck": while exploring a frontier the distance to
+        # the goal is allowed to grow, and treating that as a stall made the rover abandon good
+        # exploration and oscillate between escape targets.
+        if (cfg.use_escape and escape_left == 0 and path_is_goal
+                and len(hist) > cfg.stuck_window // 2 and dist_goal > ARRIVE_M + 0.3):
+            if hist[0][1] - dist_goal < cfg.stuck_progress_m:
+                esc = _escape_path(front, pose_est, world, cfg.robot_radius_m)
+                if esc is not None:
+                    escape_path, escape_left = esc, cfg.escape_steps
+                    cnt["escapes"] += 1
+                    hist.clear()
+
+        if escape_left > 0:
+            escape_left -= 1
+            cnt["escape_steps"] += 1
+            if escape_left == 0:
+                escape_path = None
+                path = None
+            active = escape_path
+        else:
+            active = path
+
+        if clear_age >= MAP_CLEAR_REFRESH or last_rebuilds != front.rebuilds:
+            map_clear = gridops.distance_to_occupied(front.map.occupied_mask(), cell,
+                                                     int(0.8 / cell) + 2)
+            clear_age = 0
+            last_rebuilds = front.rebuilds
+        clear_age += 1
+
+        carrot = plan.carrot_on_path(active, cell, pose_est) if active else None
+        scan_pts = ld.points(ranges, valid, pose_est)
+        if carrot is None:
+            v, w_cmd, blocked_flag, clear = 0.0, 0.0, True, 0.0
+        else:
+            v, w_cmd, blocked_flag, clear = local.choose(pose_est, carrot, scan_pts, map_clear, cell)
+
+        if blocked_flag:
+            blocked += 1
+            cnt["steps_blocked"] += 1
+            if blocked >= BLOCKED_REPLAN and recovery == 0:
+                recovery = 12
+            if recovery > 0:
+                v, w_cmd = 0.0, _turn_sign(pose_est, carrot)
+                recovery -= 1
+                cnt["steps_recovery"] += 1
+                cnt["turns_in_place"] += 1
+        else:
+            blocked = 0
+            recovery = 0
+
+        if cfg.debug:
+            res.decisions.append({"step": step, "est": (round(pose_est[0], 2), round(pose_est[1], 2)),
+                                  "v": round(v, 2), "w": round(w_cmd, 2), "carrot": carrot,
+                                  "blocked": blocked_flag, "escape": escape_left > 0,
+                                  "path": None if active is None else len(active)})
+
+        ds, dth = odo.delta(v, w_cmd, DT)
+        prev = pose_true
+        pose_true = odo_mod.integrate(pose_true, v * DT, w_cmd * DT)
+        path_len += math.hypot(pose_true[0] - prev[0], pose_true[1] - prev[1])
+        for m in world.movers:
+            m.advance(world, DT)
+        ranges, valid = ld.scan(world, pose_true, world.movers)
+        if cfg.use_slam:
+            front.step((ds, dth), ranges, valid, step)
+        else:
+            odo_pose = odo_mod.integrate(odo_pose, ds, dth)
+            front.pose = odo_pose
+            front.map.update(odo_pose, ranges, valid, ld.angles, ld.max_range_m)
+        res.trace.append((step, round(pose_true[0], 3), round(pose_true[1], 3),
+                          round(front.pose[0], 3), round(front.pose[1], 3)))
+
+        if world.hits_obstacle(pose_true[0], pose_true[1], cfg.robot_radius_m):
+            res.failure = "collision_static"
+            break
+        if world.hits_mover(pose_true[0], pose_true[1], cfg.robot_radius_m):
+            res.failure = "collision_dynamic"
+            break
+        if math.hypot(pose_true[0] - goal[0], pose_true[1] - goal[1]) <= ARRIVE_M:
+            res.success = True
+            break
+
+    res.steps = step + 1
+    res.time_s = res.steps * DT
+    res.path_m = path_len
+    res.path_ratio = path_len / world.reference_m if world.reference_m else float("nan")
+    res.final_dist_m = math.hypot(pose_true[0] - world.goal[0], pose_true[1] - world.goal[1])
+    res.pose_error_m = math.hypot(front.pose[0] - pose_true[0], front.pose[1] - pose_true[1])
+    res.heading_error_rad = abs(odo_mod.wrap(front.pose[2] - pose_true[2]))
+    res.loop_closures = front.loop_closures
+    res.match_failures = front.match_failures
+    res.rebuilds = front.rebuilds
+    res.map = front.map.agreement(world.grid)
+    res.counters = cnt
+    res.cpu_s = time.process_time() - t_cpu
+    res.cpu_per_op_s = res.cpu_s / max(res.time_s, 1e-9)
+    if not res.success and not res.failure:
+        res.failure = "timeout"
+    return res
