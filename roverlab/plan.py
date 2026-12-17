@@ -110,30 +110,43 @@ def frontier_target(free, unknown, cell_m, rover_cell, goal):
 
 
 class LocalPlanner:
-    """Sample arcs, throw away the ones that hit something, score the rest.
+    """Steer at the carrot, and never let the body go where it does not fit.
 
-    An arc is rejected if any point on it comes closer than the body radius to a live scan return,
-    or closer than the body radius minus the pose-error budget to a mapped obstacle. That second
-    test is a distance to the nearest occupied cell, not a lookup of the cell the arc point lands
-    in: a 0.22 m body on a 0.05 m map otherwise gets called clear 5 cm from a wall.
+    The command is pure pursuit: turn in proportion to the heading error, and slow down when the
+    carrot is not ahead or when the turn is tight, because a differential drive at 0.8 m/s and
+    1 rad/s drives a 0.8 m circle and makes no progress. The safety veto is separate: the arc the
+    command describes is checked for 0.6 s against the live scan (no closer than the body radius to
+    a return) and against the map (no closer than the body radius minus the pose-error budget to a
+    mapped obstacle), and the speed is cut until it fits. If no speed fits, the rover turns toward
+    the clearest direction instead of driving.
+
+    The map test is a distance to the nearest occupied cell, not a lookup of the cell the arc point
+    lands in: a 0.22 m body on a 0.05 m map otherwise gets called clear 5 cm from a wall.
     """
 
-    def __init__(self, v_max=0.8, robot_radius_m=0.22, dt=0.1, horizon_s=1.2, samples=8):
+    def __init__(self, v_max=0.8, robot_radius_m=0.22, dt=0.1, commit_s=0.6, gains=(1.6, 0.35)):
         self.v_max = float(v_max)
         self.robot_radius_m = float(robot_radius_m)
         self.dt = float(dt)
-        self.horizon_s = float(horizon_s)
-        self.samples = int(samples)
-        self.v_samples = (0.0, 0.3, 0.55, self.v_max)
-        self.w_samples = (-0.9, -0.45, 0.0, 0.45, 0.9)
+        self.commit_s = float(commit_s)
+        #: proportional gain on the heading error, and the tightest turning radius allowed, which
+        #: is what stops a slow rover from orbiting its carrot instead of driving to it
+        self.k_turn, self.min_turn_radius = gains
+        self.w_max = 1.0
+        #: heading error above which the rover aligns before it drives, in radians
+        self.align_rad = 0.6
+        self.w_samples = (-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9)
 
-    def arc_ok(self, pose, v, w, scan_pts, map_clear, cell_m):
+    def arc_ok(self, pose, v, w, scan_pts, map_clear, cell_m, horizon=None):
+        """Does the body stay clear along this arc for `horizon` seconds?"""
         n = map_clear.shape[0]
         need_map = self.robot_radius_m - POSE_ERROR_M
-        need_scan = self.robot_radius_m + 0.02
+        need_scan = self.robot_radius_m + 0.01
+        horizon = self.commit_s if horizon is None else horizon
+        samples = max(3, int(round(horizon / 0.15)))
         clear = float("inf")
-        t = self.horizon_s / self.samples
-        for k in range(1, self.samples + 1):
+        t = horizon / samples
+        for k in range(1, samples + 1):
             p = integrate(pose, v * t * k, w * t * k)
             i = min(max(int(p[1] / cell_m), 0), n - 1)
             j = min(max(int(p[0] / cell_m), 0), n - 1)
@@ -141,44 +154,73 @@ class LocalPlanner:
             if cm < need_map:
                 return False, cm
             if len(scan_pts):
-                d = np.hypot(scan_pts[:, 0] - p[0], scan_pts[:, 1] - p[1]).min()
+                d = float(np.hypot(scan_pts[:, 0] - p[0], scan_pts[:, 1] - p[1]).min())
                 if d < need_scan:
-                    return False, float(d)
-                cm = min(cm, float(d))
+                    return False, d
+                cm = min(cm, d)
             clear = min(clear, cm)
         return True, clear
 
     def choose(self, pose, carrot, scan_pts, map_clear, cell_m):
         """Return (v, w, blocked, clearance)."""
+        e = wrap(math.atan2(carrot[1] - pose[1], carrot[0] - pose[0]) - pose[2])
+        if abs(e) > self.align_rad:
+            # Align before driving. A disc that rotates on the spot does not sweep any new ground,
+            # so a turn in place is safe exactly when the body is clear where it stands, while a
+            # translating turn has to keep the whole arc clear and gets throttled to a crawl in
+            # clutter. Aligning first is the difference between 0.12 m/s for a whole mission and
+            # 0.8 m/s once the rover is pointed down the corridor.
+            w = math.copysign(min(self.w_max, 2.0 * abs(e)), e)
+            ok, clear = self.arc_ok(pose, 0.0, w, scan_pts, map_clear, cell_m)
+            if ok:
+                return 0.0, w, False, clear
+        w_pref = max(-self.w_max, min(self.w_max, self.k_turn * e))
+        v_pref = self.v_max * max(0.20, math.cos(e))
+        v_pref = max(min(v_pref, self.v_max), self.min_turn_radius * abs(w_pref))
+        for trial in (1.0, 0.8, 0.6, 0.45, 0.3):
+            ok, clear = self.arc_ok(pose, v_pref * trial, w_pref, scan_pts, map_clear, cell_m)
+            if ok:
+                return v_pref * trial, w_pref, False, clear
+        # The carrot is not reachable in a straight-ish line from here: find a heading that is,
+        # preferring the one closest to where the carrot is, and creep along it.
         best = None
-        horizon = self.horizon_s
-        # Creeping forward while turning beats turning on the spot: a differential drive that stops
-        # to rotate oscillates between facing the carrot and facing away from it, and the missions
-        # that exposed that behaviour spent two thirds of their budget doing it. So the arcs that
-        # translate are tried first, and turning in place is the fallback when none of them is clear.
-        for group in (self.v_samples[1:], (0.0,)):
-            for v in group:
-                for w in self.w_samples:
-                    if v == 0.0 and w == 0.0:
-                        continue
-                    ok, clear = self.arc_ok(pose, v, w, scan_pts, map_clear, cell_m)
-                    if not ok:
-                        continue
-                    end = integrate(pose, v * horizon, w * horizon)
-                    ang = wrap(math.atan2(carrot[1] - end[1], carrot[0] - end[0]) - end[2])
-                    score = (1.5 * math.cos(ang) + 0.6 * min(clear / 0.6, 1.0)
-                             + 1.0 * (v / self.v_max) - 0.35 * abs(w)
-                             - 0.5 * max(0.0, abs(ang) - 0.6))
-                    if best is None or score > best[0]:
-                        best = (score, v, w, clear)
-            if best is not None:
+        for w in self.w_samples:
+            for trial in (0.5, 0.3, 0.15):
+                ok, clear = self.arc_ok(pose, self.v_max * trial, w, scan_pts, map_clear, cell_m)
+                if not ok:
+                    continue
+                score = clear + 0.35 * math.cos(w - w_pref)
+                if best is None or score > best[0]:
+                    best = (score, self.v_max * trial, w, clear)
                 break
-        if best is None:
-            return 0.0, 0.0, True, 0.0
-        return best[1], best[2], False, best[3]
+        if best is not None:
+            return best[1], best[2], False, best[3]
+        # Every translating arc is a contact. Rotating on the spot is always safe if the body is
+        # clear where it stands, so turn toward the side with the most room and try again next step.
+        side = 1.0 if e >= 0.0 else -1.0
+        for w in (0.9 * side, 0.6 * side, 0.3 * side, -0.9 * side, -0.6 * side, -0.3 * side):
+            ok, clear = self.arc_ok(pose, 0.0, w, scan_pts, map_clear, cell_m)
+            if ok:
+                return 0.0, w, True, clear
+        return 0.0, 0.0, True, 0.0
 
 
-def carrot_on_path(path, cell_m, pose, lookahead_m=0.9):
+def segment_clear(a, b, map_clear, cell_m, need_m, samples=8):
+    """Is the straight line from a to b clear of mapped obstacles by `need_m` everywhere?"""
+    n = map_clear.shape[0]
+    for k in range(1, samples + 1):
+        t = k / samples
+        x = a[0] + t * (b[0] - a[0])
+        y = a[1] + t * (b[1] - a[1])
+        i = min(max(int(y / cell_m), 0), n - 1)
+        j = min(max(int(x / cell_m), 0), n - 1)
+        if map_clear[i, j] < need_m:
+            return False
+    return True
+
+
+def carrot_on_path(path, cell_m, pose, lookahead_m=0.9, map_clear=None, need_m=0.18,
+                   min_m=0.30):
     """The point on the path about `lookahead_m` ahead of the rover, measured along the path."""
     if not path:
         return None
@@ -187,9 +229,20 @@ def carrot_on_path(path, cell_m, pose, lookahead_m=0.9):
     near = int(np.argmin(d))
     run = 0.0
     prev = pts[near]
+    best = pts[near]
     for k in range(near + 1, len(pts)):
         run += float(np.hypot(pts[k, 0] - prev[0], pts[k, 1] - prev[1]))
         prev = pts[k]
-        if run >= lookahead_m:
-            return (float(pts[k, 0]), float(pts[k, 1]))
-    return (float(pts[-1, 0]), float(pts[-1, 1]))
+        if run > lookahead_m:
+            break
+        cand = (float(pts[k, 0]), float(pts[k, 1]))
+        # A carrot is only useful if the rover can drive at it: on a path that turns a corner the
+        # point 0.9 m ahead is often behind the wall the path is going around, and aiming at it
+        # pins the rover against that wall. So the carrot is the furthest path point, within the
+        # lookahead, that the rover has a clear straight line to.
+        if map_clear is not None and not segment_clear(pose, cand, map_clear, cell_m, need_m):
+            break
+        best = pts[k]
+        if run >= max(min_m, lookahead_m * 0.5):
+            pass
+    return (float(best[0]), float(best[1]))

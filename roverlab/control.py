@@ -214,7 +214,8 @@ def run_mission(cfg):
             last_rebuilds = front.rebuilds
         clear_age += 1
 
-        carrot = plan.carrot_on_path(active, cell, pose_est) if active else None
+        carrot = (plan.carrot_on_path(active, cell, pose_est, 1.1, map_clear,
+                                      cfg.robot_radius_m - 0.02) if active else None)
         scan_pts = ld.points(ranges, valid, pose_est)
         if carrot is None:
             v, w_cmd, blocked_flag, clear = 0.0, 0.0, True, 0.0
@@ -227,7 +228,7 @@ def run_mission(cfg):
             if blocked >= BLOCKED_REPLAN and recovery == 0:
                 recovery = 12
             if recovery > 0:
-                v, w_cmd = 0.0, _turn_sign(pose_est, carrot)
+                # the planner has already picked the least-bad turn; count it, do not overrule it
                 recovery -= 1
                 cnt["steps_recovery"] += 1
                 cnt["turns_in_place"] += 1
@@ -237,6 +238,7 @@ def run_mission(cfg):
 
         if cfg.debug:
             res.decisions.append({"step": step, "est": (round(pose_est[0], 2), round(pose_est[1], 2)),
+                                  "th": round(pose_est[2], 2), "true_th": round(pose_true[2], 2),
                                   "v": round(v, 2), "w": round(w_cmd, 2), "carrot": carrot,
                                   "blocked": blocked_flag, "escape": escape_left > 0,
                                   "path": None if active is None else len(active)})
