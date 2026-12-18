@@ -153,26 +153,32 @@ class TestMapping(unittest.TestCase):
 
 
 class TestTracking(unittest.TestCase):
-    def test_a_jittering_wall_is_not_a_mover_and_a_walking_cluster_is(self):
+    def _arc(self, cx, cy, r, n=8, span=0.24):
+        a = np.linspace(-span / 2, span / 2, n)
+        return np.stack([cx + r * np.cos(a), cy + r * np.sin(a)], axis=1)
+
+    def test_a_wall_is_not_a_mover_and_a_walking_disc_is(self):
         """The lesson from the failed gate: velocity alone confirms every wall in the room."""
-        rng = np.random.default_rng(0)
         tracker = tracking.Tracker()
-        wall = np.stack([np.linspace(2.0, 2.6, 12), np.full(12, 3.0)], axis=1)
+        pose = (0.0, 0.0, 0.0)
+        # the wall is well away from the disc: a mover passing in front of a wall merges with it,
+        # which is a known limitation of this classifier, not what this test is about
+        wall = np.stack([np.full(24, 6.0), np.linspace(-1.2, 1.2, 24)], axis=1)
         confirmed = []
-        for k in range(8):
-            jitter = wall + rng.normal(0.0, 0.01, wall.shape)
-            mover = np.array([[5.0 + 0.06 * k, 5.0]])   # 0.6 m/s, inside the physical cap
+        for k in range(10):
+            jitter = wall + np.random.default_rng(k).normal(0.0, 0.01, wall.shape)
+            mover = self._arc(2.5 + 0.06 * k, 0.4, 0.3)
             pts = np.vstack([jitter, mover])
-            confirmed = tracker.update(pts, np.zeros(len(pts), dtype=bool), 0.1)
-        self.assertTrue(any(abs(t.x - (5.0 + 0.06 * 7)) < 0.35 and abs(t.y - 5.0) < 0.2
-                            for t in confirmed), "the walking cluster was not confirmed")
-        self.assertFalse(any(abs(t.y - 3.0) < 0.2 for t in confirmed),
+            confirmed = tracker.update(pts, np.zeros(len(pts), dtype=bool), 0.1, pose=pose)
+        self.assertTrue(any(abs(t.x - (2.5 + 0.06 * 9)) < 0.25 and abs(t.y - 0.4) < 0.25
+                            for t in confirmed), "the walking disc was not confirmed")
+        self.assertFalse(any(abs(t.x - 6.0) < 0.2 for t in confirmed),
                          "the wall was confirmed as a mover")
 
     def test_nothing_is_confirmed_from_a_single_scan(self):
         tracker = tracking.Tracker()
-        pts = np.array([[1.0, 1.0], [1.05, 1.02], [1.1, 0.98]])
-        confirmed = tracker.update(pts, np.zeros(len(pts), dtype=bool), 0.1)
+        pts = self._arc(2.5, 0.4, 0.3)
+        confirmed = tracker.update(pts, np.zeros(len(pts), dtype=bool), 0.1, pose=(0.0, 0.0, 0.0))
         self.assertEqual(confirmed, [])
 
 

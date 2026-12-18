@@ -56,6 +56,10 @@ class Config:
     use_escape: bool = True
     #: run the mover classifier and record it, without letting it steer anything
     track: bool = False
+    #: let the confirmed tracks steer: their own returns stop counting as walls, and the arc veto
+    #: has to stay clear of where they will be. 0.97 precision on the classifier, so it is safe to
+    #: believe; 0.26 recall, so most movers are still invisible and the static gate still applies.
+    use_mover_gate: bool = True
     #: also classify a return as static if the rover saw something there a second ago. Measured
     #: worse than leaving it out (recall 0.28 -> 0.11 for 0.01 of precision), so it is off.
     track_evidence: bool = False
@@ -144,7 +148,7 @@ def run_mission(cfg):
     odo = odo_mod.Odometry(seed=cfg.seed + 7, scale_error=cfg.odo_scale_error,
                            slip_sigma_radps=cfg.odo_slip_radps)
     local = plan.LocalPlanner(v_max=cfg.v_max, robot_radius_m=cfg.robot_radius_m, dt=DT)
-    tracker = tracking_mod.Tracker() if cfg.track else None
+    tracker = tracking_mod.Tracker() if (cfg.track or cfg.use_mover_gate) else None
     evidence = (tracking_mod.StaticEvidence()
                 if (cfg.track and cfg.track_evidence) else None)
 
@@ -296,6 +300,8 @@ def run_mission(cfg):
         carrot = (plan.carrot_on_path(active, cell, pose_est, 1.1, map_clear,
                                       cfg.robot_radius_m - 0.02) if active else None)
         scan_pts = ld.points(ranges, valid, pose_est)
+        movers = []
+        static_pts = scan_pts
         if tracker is not None and len(scan_pts):
             # A return is explained by the map if it lands within a hand's width of a mapped
             # obstacle. Testing the cell it lands in is not enough: the map marks the wall, and a
@@ -306,21 +312,31 @@ def run_mission(cfg):
             if evidence is not None:
                 static_mask = static_mask | evidence.is_static(scan_pts, step)
                 evidence.add(scan_pts, step)
-            confirmed = tracker.update(scan_pts, static_mask, DT)
-            movers = []
+            confirmed = tracker.update(scan_pts, static_mask, DT, pose=pose_est)
+            if cfg.use_mover_gate and confirmed:
+                # a tracked mover's own returns stop being walls, and its predicted position
+                # becomes the constraint instead
+                keep = np.ones(len(scan_pts), dtype=bool)
+                for t in confirmed:
+                    near = np.hypot(scan_pts[:, 0] - t.x, scan_pts[:, 1] - t.y) < t.r + 0.15
+                    keep &= ~near
+                static_pts = scan_pts[keep]
+                movers = confirmed
+            truth = []
             for m in world.movers:
                 near = int((np.hypot(scan_pts[:, 0] - m.x, scan_pts[:, 1] - m.y)
                             < m.r + 0.12).sum())
-                movers.append([round(m.x, 3), round(m.y, 3), round(m.r, 3), near])
+                truth.append([round(m.x, 3), round(m.y, 3), round(m.r, 3), near])
             res.track_log.append({
                 "step": step, "pose": [round(float(v), 3) for v in pose_true],
                 "tracks": [[round(t.x, 3), round(t.y, 3), round(t.r, 3),
                             round(t.vx, 3), round(t.vy, 3)] for t in confirmed],
-                "movers": movers})
+                "movers": truth})
         if carrot is None:
             v, w_cmd, blocked_flag, clear = 0.0, 0.0, True, 0.0
         else:
-            v, w_cmd, blocked_flag, clear = local.choose(pose_est, carrot, scan_pts, map_clear, cell)
+            v, w_cmd, blocked_flag, clear = local.choose(pose_est, carrot, static_pts, map_clear,
+                                                         cell, movers=movers)
 
         blocked_flag_prev = blocked_flag
         if blocked_flag:

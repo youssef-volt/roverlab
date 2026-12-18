@@ -131,18 +131,32 @@ Three dead ends are kept in the history as negative results rather than deleted:
 - a stopping-distance veto horizon with displacement-based escape: 4 of 24, nine dynamic contacts;
 - a verification behaviour that rotated on the spot whenever the estimate claimed "arrived": cost
   one arrival, recovered nothing;
-- moving-obstacle tracking. The classifier is measured on its own with `tools/eval_tracking.py`,
-  before anything consumes it, and it is not good enough: four out of five confirmed tracks are not
-  movers, which is why wiring it into the arc veto made the rover worse.
+- moving-obstacle tracking, twice: the first version confirmed four tracks in five that were walls
+  and made the rover worse. It was fixed by testing structure (how much of the view a cluster
+  covers) rather than motion, which took precision to 1.00; see the table below.
 
-The classifier, 4 worlds x 500 steps each (precision / recall / centroid error):
+The classifier is measured on its own with `tools/eval_tracking.py`, before anything consumes it:
+precision is the fraction of confirmed track-steps within 0.45 m of a real mover, recall is the
+fraction of movers the lidar has returns on that carry a track. 4 worlds x 500 steps each.
 
-| centre estimate | wall evidence filter | precision | recall | centroid error |
-| --- | --- | --- | --- | --- |
-| cluster mean | no | 0.21 | 0.28 | 0.32 to 0.41 m |
-| circle fit | no | 0.19 | 0.21 | 0.14 to 0.35 m |
-| cluster mean | yes | 0.22 | 0.11 | 0.28 to 0.38 m |
-| circle fit | yes | 0.22 | 0.11 | 0.28 to 0.38 m |
+| version | precision | recall | centroid error |
+| --- | --- | --- | --- |
+| cluster mean, no structural test | 0.21 | 0.28 | 0.32 to 0.41 m |
+| circle fit, no structural test | 0.19 | 0.21 | 0.14 to 0.35 m |
+| plus an angular-span test | 0.45 | 0.25 | 0.09 to 0.30 m |
+| plus radius, point-count and age gates, single-linkage clusters | **1.00** | 0.22 | 0.08 to 0.17 m |
+
+The test that mattered was structural, not kinematic: a mover is a small disc, so it covers a small
+angle of the view, while a wall covers a lot of it. Velocity, travel and a wall-evidence filter all
+failed to separate them (the first three rows), because a wall's returns enter the cluster set as
+soon as the rover sees a part of it the map has not drawn yet. Precision of 1.00 with recall of 0.22
+means the rover never mistakes a wall for a mover, and misses three movers in four.
+
+That precision is what makes the gate safe to turn on: `Config.use_mover_gate` is on by default, and
+a confirmed track's own returns stop counting as walls while the arc veto has to stay clear of where
+it will be. It measures the same 20 of 24: it prevents the contacts it can see, and the ones that
+remain are movers it never tracked. Its known failure is a mover passing in front of a wall, which
+merges into the wall's cluster and is lost.
 
 ## Limits of the benchmark itself
 

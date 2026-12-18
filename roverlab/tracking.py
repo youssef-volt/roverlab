@@ -16,6 +16,15 @@ import numpy as np
 
 #: returns closer than this belong to the same cluster
 CLUSTER_M = 0.25
+#: the movers in these worlds are 0.25 to 0.45 m in radius, and a cluster that fits nothing in that
+#: range is structure: a wall corner fits a huge circle, a speck fits a tiny one
+MIN_RADIUS_M = 0.15
+MAX_RADIUS_M = 0.55
+#: fewer returns than this is not an obstacle worth tracking
+MIN_POINTS = 4
+#: a cluster spanning more than this angle of the view is structure, not a mover: a 0.35 m disc at
+#: 2 m covers 0.35 rad, a wall covers most of the field of view
+MAX_VIEW_RAD = 0.55
 #: a cluster longer than this in either direction is a wall fragment, not a mover
 MAX_CLUSTER_M = 2.00
 #: a cluster this close to an existing track continues it
@@ -23,7 +32,7 @@ ASSOC_M = 0.55
 #: nothing in these worlds moves faster than this
 MAX_SPEED_MPS = 0.80
 #: steps a cluster must survive before it is a candidate
-MIN_AGE = 4
+MIN_AGE = 6
 #: steps a track may go unseen before it is dropped
 MAX_MISSED = 2
 #: minimum speed, and minimum distance travelled from where the track was born
@@ -68,49 +77,62 @@ class Tracker:
     def __init__(self):
         self.tracks = []
 
-    def _cluster(self, pts):
-        if len(pts) == 0:
+    def _cluster(self, pts, pose=None):
+        """Single-linkage clustering of the returns, by distance.
+
+        Merging neighbouring grid cells instead chained a mover to the wall behind it: two cells
+        that touch are not two returns that belong together, and a mover merged into a wall covers
+        the whole field of view and gets thrown away as structure.
+        """
+        n = len(pts)
+        if n == 0:
             return []
-        keys = np.floor(pts / CLUSTER_M).astype(np.int64)
-        buckets = {}
-        for (kx, ky), p in zip(keys, pts):
-            buckets.setdefault((int(kx), int(ky)), []).append(p)
-        seen, out = set(), []
-        for key in buckets:
-            if key in seen:
-                continue
-            group, stack = [], [key]
-            seen.add(key)
-            while stack:
-                k = stack.pop()
-                group.extend(buckets[k])
-                for dx in (-1, 0, 1):
-                    for dy in (-1, 0, 1):
-                        nb = (k[0] + dx, k[1] + dy)
-                        if nb in buckets and nb not in seen:
-                            seen.add(nb)
-                            stack.append(nb)
+        parent = list(range(n))
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        for i in range(n):
+            for j in range(i + 1, n):
+                if abs(pts[i, 0] - pts[j, 0]) > CLUSTER_M and abs(pts[i, 1] - pts[j, 1]) > CLUSTER_M:
+                    continue
+                if math.hypot(pts[i, 0] - pts[j, 0], pts[i, 1] - pts[j, 1]) <= CLUSTER_M:
+                    ra, rb = find(i), find(j)
+                    if ra != rb:
+                        parent[rb] = ra
+        groups = {}
+        for i in range(n):
+            groups.setdefault(find(i), []).append(pts[i])
+        out = []
+        for group in groups.values():
             arr = np.array(group)
-            # A mover is a disc of at most 0.45 m radius. A chain of returns 1 m long is a wall the
-            # rover has just discovered, and treating it as a mover is what took the wall out of the
-            # static gate last time. Long clusters are dropped rather than tracked.
-            w = float(arr[:, 0].max() - arr[:, 0].min())
-            h = float(arr[:, 1].max() - arr[:, 1].min())
-            if max(w, h) > MAX_CLUSTER_M:
+            if len(arr) < MIN_POINTS:
                 continue
+            if pose is not None:
+                ang = np.arctan2(arr[:, 1] - pose[1], arr[:, 0] - pose[0])
+                rel = np.angle(np.exp(1j * (ang - pose[2])))
+                if float(rel.max() - rel.min()) > MAX_VIEW_RAD:
+                    continue
             fit = circle_fit(arr)
             if fit is not None:
+                if not (MIN_RADIUS_M <= fit[2] <= MAX_RADIUS_M):
+                    continue
                 out.append(fit)
             else:
                 cx, cy = float(arr[:, 0].mean()), float(arr[:, 1].mean())
                 r = float(np.hypot(arr[:, 0] - cx, arr[:, 1] - cy).max()) + CLUSTER_M * 0.5
-                out.append((cx, cy, min(max(r, 0.12), 0.60)))
+                if not (MIN_RADIUS_M <= r <= MAX_RADIUS_M):
+                    continue
+                out.append((cx, cy, r))
         return out
 
-    def update(self, points, static_mask, dt):
+    def update(self, points, static_mask, dt, pose=None):
         """Feed one scan; `static_mask` marks the returns the map already explains."""
         dyn = points[~static_mask] if len(points) else points
-        clusters = self._cluster(dyn)
+        clusters = self._cluster(dyn, pose)
         used = set()
         for (cx, cy, r) in clusters:
             best = None

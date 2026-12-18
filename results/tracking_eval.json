@@ -1,20 +1,38 @@
 [
  {
-  "track_steps": 429,
-  "precision": 0.1794871794871795,
-  "mover_steps_in_range": 138,
-  "recall": 0.391304347826087,
-  "median_position_error_m": 0.2409169981549663,
+  "track_steps": 31,
+  "precision": 1.0,
+  "mover_steps_in_range": 133,
+  "recall": 0.21804511278195488,
+  "median_position_error_m": 0.17044940598312458,
   "world": 1,
-  "outcome": "timeout"
+  "outcome": "arrived"
  },
  {
-  "track_steps": 61,
-  "precision": 0.3442622950819672,
-  "mover_steps_in_range": 117,
-  "recall": 0.13675213675213677,
-  "median_position_error_m": 0.252669744924081,
+  "track_steps": 31,
+  "precision": 1.0,
+  "mover_steps_in_range": 121,
+  "recall": 0.256198347107438,
+  "median_position_error_m": 0.08207313811473252,
   "world": 2,
+  "outcome": "arrived"
+ },
+ {
+  "track_steps": 35,
+  "precision": 1.0,
+  "mover_steps_in_range": 145,
+  "recall": 0.2206896551724138,
+  "median_position_error_m": 0.12442266674525207,
+  "world": 3,
+  "outcome": "arrived"
+ },
+ {
+  "track_steps": 33,
+  "precision": 1.0,
+  "mover_steps_in_range": 165,
+  "recall": 0.2,
+  "median_position_error_m": 0.1264792473095882,
+  "world": 4,
   "outcome": "arrived"
  }
 ]

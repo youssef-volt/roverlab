@@ -165,7 +165,7 @@ class LocalPlanner:
         self.align_rad = 0.6
         self.w_samples = (-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9)
 
-    def arc_ok(self, pose, v, w, scan_pts, map_clear, cell_m, horizon=None):
+    def arc_ok(self, pose, v, w, scan_pts, map_clear, cell_m, horizon=None, movers=()):
         """Does the body stay clear along this arc for `horizon` seconds?"""
         n = map_clear.shape[0]
         need_map = self.robot_radius_m - POSE_ERROR_M
@@ -186,10 +186,17 @@ class LocalPlanner:
                 if d < need_scan:
                     return False, d
                 cm = min(cm, d)
+            for m in movers:
+                # where the mover will be when the body gets there, not where it is now
+                mx, my = m.predict(t * k)
+                dm = math.hypot(p[0] - mx, p[1] - my) - m.r
+                if dm < self.robot_radius_m + 0.03:
+                    return False, dm
+                cm = min(cm, dm)
             clear = min(clear, cm)
         return True, clear
 
-    def choose(self, pose, carrot, scan_pts, map_clear, cell_m):
+    def choose(self, pose, carrot, scan_pts, map_clear, cell_m, movers=()):
         """Return (v, w, blocked, clearance)."""
         e = wrap(math.atan2(carrot[1] - pose[1], carrot[0] - pose[0]) - pose[2])
         if abs(e) > self.align_rad:
@@ -199,14 +206,15 @@ class LocalPlanner:
             # clutter. Aligning first is the difference between 0.12 m/s for a whole mission and
             # 0.8 m/s once the rover is pointed down the corridor.
             w = math.copysign(min(self.w_max, 2.0 * abs(e)), e)
-            ok, clear = self.arc_ok(pose, 0.0, w, scan_pts, map_clear, cell_m)
+            ok, clear = self.arc_ok(pose, 0.0, w, scan_pts, map_clear, cell_m, movers=movers)
             if ok:
                 return 0.0, w, False, clear
         w_pref = max(-self.w_max, min(self.w_max, self.k_turn * e))
         v_pref = self.v_max * max(0.20, math.cos(e))
         v_pref = max(min(v_pref, self.v_max), self.min_turn_radius * abs(w_pref))
         for trial in (1.0, 0.8, 0.6, 0.45, 0.3):
-            ok, clear = self.arc_ok(pose, v_pref * trial, w_pref, scan_pts, map_clear, cell_m)
+            ok, clear = self.arc_ok(pose, v_pref * trial, w_pref, scan_pts, map_clear, cell_m,
+                                    movers=movers)
             if ok:
                 return v_pref * trial, w_pref, False, clear
         # The carrot is not reachable in a straight-ish line from here: find a heading that is,
@@ -214,7 +222,8 @@ class LocalPlanner:
         best = None
         for w in self.w_samples:
             for trial in (0.5, 0.3, 0.15):
-                ok, clear = self.arc_ok(pose, self.v_max * trial, w, scan_pts, map_clear, cell_m)
+                ok, clear = self.arc_ok(pose, self.v_max * trial, w, scan_pts, map_clear, cell_m,
+                                        movers=movers)
                 if not ok:
                     continue
                 score = clear + 0.35 * math.cos(w - w_pref)
@@ -229,7 +238,7 @@ class LocalPlanner:
         back = None
         for v in (-0.15, -0.25):
             for w in (-0.6, -0.3, 0.0, 0.3, 0.6):
-                ok, clear = self.arc_ok(pose, v, w, scan_pts, map_clear, cell_m)
+                ok, clear = self.arc_ok(pose, v, w, scan_pts, map_clear, cell_m, movers=movers)
                 if not ok:
                     continue
                 score = clear + 0.2 * abs(v)
@@ -241,7 +250,7 @@ class LocalPlanner:
         # is clear where it stands, so turn toward the side with the most room and try again.
         side = 1.0 if e >= 0.0 else -1.0
         for w in (0.9 * side, 0.6 * side, 0.3 * side, -0.9 * side, -0.6 * side, -0.3 * side):
-            ok, clear = self.arc_ok(pose, 0.0, w, scan_pts, map_clear, cell_m)
+            ok, clear = self.arc_ok(pose, 0.0, w, scan_pts, map_clear, cell_m, movers=movers)
             if ok:
                 return 0.0, w, True, clear
         return 0.0, 0.0, True, 0.0
