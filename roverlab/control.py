@@ -97,6 +97,9 @@ class Result:
     map_obj: object = None
     #: the estimator itself, for diagnostics (not serialised by the benchmark)
     slam_obj: object = None
+    #: one row per step: (step, v, w, blocked, escaping). Where the steps go, measured rather than
+    #: guessed: a mission that runs out of time loses it in one of these buckets.
+    cmd_log: list = field(default_factory=list)
 
 
 def _turn_sign(pose, carrot):
@@ -379,6 +382,8 @@ def run_mission(cfg):
             front.map.update(odo_pose, ranges, valid, ld.angles, ld.max_range_m)
         res.trace.append((step, round(pose_true[0], 3), round(pose_true[1], 3),
                           round(front.pose[0], 3), round(front.pose[1], 3)))
+        res.cmd_log.append((step, float(v), float(w_cmd), bool(blocked_flag),
+                            bool(escape_left > 0)))
 
         if world.hits_obstacle(pose_true[0], pose_true[1], cfg.robot_radius_m):
             res.failure = "collision_static"

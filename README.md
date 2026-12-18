@@ -154,7 +154,7 @@ error 0.020 m, and 0.24 CPU-seconds per second of operation.
    It is in the code behind `Config.slam_local_on_rotate`, off, and it goes on once the movers are
    handled.
 
-Four dead ends are kept in the history as negative results rather than deleted:
+Six dead ends are kept in the history as negative results rather than deleted:
 
 - a stopping-distance veto horizon with displacement-based escape: 4 of 24, nine dynamic contacts;
 - a verification behaviour that rotated on the spot whenever the estimate claimed "arrived": cost
@@ -162,11 +162,36 @@ Four dead ends are kept in the history as negative results rather than deleted:
 - moving-obstacle tracking, twice: the first version confirmed four tracks in five that were walls
   and made the rover worse. It was fixed by testing structure (how much of the view a cluster
   covers) rather than motion, which took precision to 1.00; see the table below.
+- a higher speed floor, so that a 30-degree heading error stops costing 80% of the speed. No
+  measurable change: the speed law was not the binding constraint, and `10w1` ended 5.9 m from the
+  goal instead of 3.8 m;
+- planning paths 0.10 m clear of the body instead of 0.06 m, on the theory that paths running closer
+  to walls than the arc check allows are what makes it throttle. It reads better on the missions it
+  was tried on (`5w0` 576 steps to 463, `10w0` 6.1 m short to 3.6 m) and it measures **18 of 24**,
+  with four dynamic contacts: a wider path is a longer path, and a longer path spends more time near
+  the movers;
 - a longer pure-pursuit lookahead, 1.1 m to 1.6 m, to stop the rover crawling and get the two long
   routes in under the budget. It is faster where there is room (`5w0` 576 steps to 245, path 15.6 m
   to 8.6 m) and it cuts corners where there is not: **18 of 24**, with a static contact at step 51
   and two missions that had been arriving turning into timeouts. The lookahead is a corner-cutting
   parameter as much as a speed one, and this room is too tight for 1.6 m.
+
+### Where the steps go
+
+`Result.cmd_log` records one row per step, and `tools/step_budget.py` turns it into a breakdown. On
+the missions that run out of time, the steps are not lost to escapes or to being blocked:
+
+| mission | aligning | slow (under half speed) | full speed | reversing | mean speed while moving |
+| --- | --- | --- | --- | --- | --- |
+| 10w0 (timeout) | 11% | 67% | 21% | 21% | 0.18 m/s |
+| 10w1 (timeout) | 18% | 51% | 31% | 14% | 0.29 m/s |
+| 5w0 (arrived, 576 steps) | 6% | 78% | 16% | 27% | 0.12 m/s |
+| 12w1 (arrived, 407 steps) | 10% | 43% | 47% | 13% | 0.41 m/s |
+
+Against a ceiling of 0.8 m/s. Instrumenting the veto says why: of 755 refused arcs in one mission,
+754 were refused by the live scan at 0.23 m, and one by the map. The rover is not being stopped by
+its map or by movers, it is being throttled by walls it is driving past. Three attempts to fix that
+by changing the speed law or the path margin are in the negative results above.
 
 The classifier is measured on its own with `tools/eval_tracking.py`, before anything consumes it:
 precision is the fraction of confirmed track-steps within 0.45 m of a real mover, recall is the
