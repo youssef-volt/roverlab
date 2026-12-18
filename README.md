@@ -199,9 +199,12 @@ Seven dead ends are kept in the history as negative results rather than deleted:
 - cutting the steering rate before cutting the speed, so that a wall alongside the arc stops the
   rover crawling: **20 of 24**, and the failures are all four dynamic contacts. It works on the
   problem it was aimed at, and that is the point of keeping it: both timeouts reach the goal area
-  (10w0 at step 723, 10w1 at 738, against 900 before) and both are then hit by movers. Faster driving
-  is not safer driving while the classifier still misses three movers in four, so speed and mover
-  handling are one problem, and mover handling comes first;
+  (10w0 at step 723, 10w1 at 738, against 900 before) and both are then hit by movers. Re-measured
+  after recall went to 0.27 it does the same thing: **21 of 24**, no timeouts left, and three dynamic
+  contacts instead (7w0 at step 149, 10w0 at 723, 10w1 at 738), with slightly worse medians (path
+  0.916x against 0.908x, map IoU 0.851 against 0.872). It converts the failure it was aimed at into a
+  different failure rather than removing it, and of the two, a contact is the one a real rover must
+  not have, so it stays out;
 - a higher speed floor, so that a 30-degree heading error stops costing 80% of the speed. No
   measurable change: the speed law was not the binding constraint, and `10w1` ended 5.9 m from the
   goal instead of 3.8 m;
