@@ -27,7 +27,7 @@
   },
   "loop_closures": 4,
   "cpu_per_op_s": {
-   "median": 0.24
+   "median": 0.246
   },
   "worlds": 12,
   "world_start": 1,
@@ -73,8 +73,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 8.38,
-   "cpu_per_op_s": 0.2973
+   "cpu_s": 8.49,
+   "cpu_per_op_s": 0.3011
   },
   {
    "world": 1,
@@ -112,8 +112,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 4.8,
-   "cpu_per_op_s": 0.2637
+   "cpu_s": 4.89,
+   "cpu_per_op_s": 0.2685
   },
   {
    "world": 2,
@@ -151,8 +151,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.49,
-   "cpu_per_op_s": 0.1983
+   "cpu_s": 1.52,
+   "cpu_per_op_s": 0.203
   },
   {
    "world": 2,
@@ -191,7 +191,7 @@
     "replans_after_block": 0
    },
    "cpu_s": 1.37,
-   "cpu_per_op_s": 0.182
+   "cpu_per_op_s": 0.1833
   },
   {
    "world": 3,
@@ -229,8 +229,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.69,
-   "cpu_per_op_s": 0.2161
+   "cpu_s": 1.7,
+   "cpu_per_op_s": 0.218
   },
   {
    "world": 3,
@@ -268,8 +268,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.76,
-   "cpu_per_op_s": 0.2285
+   "cpu_s": 1.74,
+   "cpu_per_op_s": 0.226
   },
   {
    "world": 4,
@@ -307,8 +307,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 4.92,
-   "cpu_per_op_s": 0.2575
+   "cpu_s": 5.06,
+   "cpu_per_op_s": 0.2651
   },
   {
    "world": 4,
@@ -346,8 +346,8 @@
     "escape_steps": 0,
     "replans_after_block": 1
    },
-   "cpu_s": 7.52,
-   "cpu_per_op_s": 0.2474
+   "cpu_s": 7.41,
+   "cpu_per_op_s": 0.2437
   },
   {
    "world": 5,
@@ -385,8 +385,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 12.96,
-   "cpu_per_op_s": 0.2251
+   "cpu_s": 13.03,
+   "cpu_per_op_s": 0.2263
   },
   {
    "world": 5,
@@ -424,8 +424,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 6.72,
-   "cpu_per_op_s": 0.1749
+   "cpu_s": 6.63,
+   "cpu_per_op_s": 0.1728
   },
   {
    "world": 6,
@@ -463,8 +463,8 @@
     "escape_steps": 0,
     "replans_after_block": 1
    },
-   "cpu_s": 19.2,
-   "cpu_per_op_s": 0.2493
+   "cpu_s": 19.41,
+   "cpu_per_op_s": 0.2521
   },
   {
    "world": 6,
@@ -502,8 +502,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 22.49,
-   "cpu_per_op_s": 0.2674
+   "cpu_s": 22.72,
+   "cpu_per_op_s": 0.2702
   },
   {
    "world": 7,
@@ -541,8 +541,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 4.52,
-   "cpu_per_op_s": 0.2393
+   "cpu_s": 4.68,
+   "cpu_per_op_s": 0.2476
   },
   {
    "world": 7,
@@ -580,8 +580,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 2.74,
-   "cpu_per_op_s": 0.2123
+   "cpu_s": 3.03,
+   "cpu_per_op_s": 0.2353
   },
   {
    "world": 8,
@@ -619,8 +619,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.66,
-   "cpu_per_op_s": 0.1904
+   "cpu_s": 1.81,
+   "cpu_per_op_s": 0.2083
   },
   {
    "world": 8,
@@ -658,8 +658,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.6,
-   "cpu_per_op_s": 0.1814
+   "cpu_s": 1.76,
+   "cpu_per_op_s": 0.1998
   },
   {
    "world": 9,
@@ -697,8 +697,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 5.12,
-   "cpu_per_op_s": 0.2403
+   "cpu_s": 5.43,
+   "cpu_per_op_s": 0.2547
   },
   {
    "world": 9,
@@ -736,8 +736,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 6.53,
-   "cpu_per_op_s": 0.2501
+   "cpu_s": 6.92,
+   "cpu_per_op_s": 0.2651
   },
   {
    "world": 10,
@@ -775,8 +775,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 30.58,
-   "cpu_per_op_s": 0.3398
+   "cpu_s": 31.05,
+   "cpu_per_op_s": 0.345
   },
   {
    "world": 10,
@@ -814,8 +814,8 @@
     "escape_steps": 0,
     "replans_after_block": 3
    },
-   "cpu_s": 37.46,
-   "cpu_per_op_s": 0.4162
+   "cpu_s": 38.06,
+   "cpu_per_op_s": 0.4229
   },
   {
    "world": 11,
@@ -853,8 +853,8 @@
     "escape_steps": 0,
     "replans_after_block": 1
    },
-   "cpu_s": 3.59,
-   "cpu_per_op_s": 0.202
+   "cpu_s": 3.55,
+   "cpu_per_op_s": 0.1994
   },
   {
    "world": 11,
@@ -892,8 +892,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 3.85,
-   "cpu_per_op_s": 0.2138
+   "cpu_s": 3.81,
+   "cpu_per_op_s": 0.2114
   },
   {
    "world": 12,
@@ -931,8 +931,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 10.74,
-   "cpu_per_op_s": 0.3273
+   "cpu_s": 10.65,
+   "cpu_per_op_s": 0.3247
   },
   {
    "world": 12,
@@ -970,8 +970,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 12.64,
-   "cpu_per_op_s": 0.3105
+   "cpu_s": 12.89,
+   "cpu_per_op_s": 0.3166
   }
  ]
 }

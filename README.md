@@ -154,7 +154,7 @@ error 0.020 m, and 0.24 CPU-seconds per second of operation.
    It is in the code behind `Config.slam_local_on_rotate`, off, and it goes on once the movers are
    handled.
 
-Three dead ends are kept in the history as negative results rather than deleted:
+Four dead ends are kept in the history as negative results rather than deleted:
 
 - a stopping-distance veto horizon with displacement-based escape: 4 of 24, nine dynamic contacts;
 - a verification behaviour that rotated on the spot whenever the estimate claimed "arrived": cost
@@ -162,6 +162,11 @@ Three dead ends are kept in the history as negative results rather than deleted:
 - moving-obstacle tracking, twice: the first version confirmed four tracks in five that were walls
   and made the rover worse. It was fixed by testing structure (how much of the view a cluster
   covers) rather than motion, which took precision to 1.00; see the table below.
+- a longer pure-pursuit lookahead, 1.1 m to 1.6 m, to stop the rover crawling and get the two long
+  routes in under the budget. It is faster where there is room (`5w0` 576 steps to 245, path 15.6 m
+  to 8.6 m) and it cuts corners where there is not: **18 of 24**, with a static contact at step 51
+  and two missions that had been arriving turning into timeouts. The lookahead is a corner-cutting
+  parameter as much as a speed one, and this room is too tight for 1.6 m.
 
 The classifier is measured on its own with `tools/eval_tracking.py`, before anything consumes it:
 precision is the fraction of confirmed track-steps within 0.45 m of a real mover, recall is the
