@@ -37,6 +37,11 @@ class Config:
     odo_slip_radps: float = 0.004
     movers: int = 3
     use_slam: bool = True
+    #: match against the last keyframes instead of the whole map while turning on the spot. Better
+    #: pose (7w0's final error 0.82 -> 0.09 m, one mission 825 -> 255 steps) but it makes the rover
+    #: drive confidently into movers it cannot predict: 19/24 against 20/24. Off until the movers
+    #: are handled.
+    slam_local_on_rotate: bool = False
     v_max: float = 0.8
     robot_radius_m: float = world_mod.ROVER_RADIUS_M
     beams: int = 180
@@ -134,7 +139,8 @@ def run_mission(cfg):
     world = world_mod.generate(cfg.world, clutter=cfg.clutter, n_movers=cfg.movers)
     ld = lidar_mod.Lidar(beams=cfg.beams, range_noise_m=cfg.range_noise_m,
                          dropout_p=cfg.dropout_p, seed=cfg.seed + 1000)
-    front = slam_mod.Slam(world.size_m, world.cell_m, ld, robot_radius_m=cfg.robot_radius_m)
+    front = slam_mod.Slam(world.size_m, world.cell_m, ld, robot_radius_m=cfg.robot_radius_m,
+                          local_on_rotate=cfg.slam_local_on_rotate)
     odo = odo_mod.Odometry(seed=cfg.seed + 7, scale_error=cfg.odo_scale_error,
                            slip_sigma_radps=cfg.odo_slip_radps)
     local = plan.LocalPlanner(v_max=cfg.v_max, robot_radius_m=cfg.robot_radius_m, dt=DT)

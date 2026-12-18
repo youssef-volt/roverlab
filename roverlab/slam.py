@@ -142,7 +142,7 @@ def optimise(poses, edges, iters=12, anchor_weight=1e6, huber_m=0.15):
 class Slam:
     """Scan matching plus a pose graph. Feed it odometry and scans; ask it where the rover is."""
 
-    def __init__(self, size_m, cell_m, lidar, robot_radius_m=0.22):
+    def __init__(self, size_m, cell_m, lidar, robot_radius_m=0.22, local_on_rotate=False):
         self.map = mapping.OccupancyMap(size_m, cell_m)
         self.lidar = lidar
         self.cell_m = cell_m
@@ -155,6 +155,7 @@ class Slam:
         self.match_failures = 0
         self.rebuilds = 0
         self.last_rms = float("nan")
+        self.local_on_rotate = bool(local_on_rotate)
 
     def body_points(self, ranges, valid):
         a = self.lidar.angles[valid]
@@ -174,6 +175,24 @@ class Slam:
         ii, jj = np.nonzero(sub)
         return np.stack([(jj + j0 + 0.5) * cell, (ii + i0 + 0.5) * cell], axis=1)
 
+    def local_points(self, pose, keyframes=8, radius=2.0):
+        """Scan points of the most recent keyframes, in the map frame.
+
+        Matching against the whole map means matching against every pose error the map has
+        accumulated, and that is what lets the estimate drift while the rover turns: the matcher
+        finds structure across the room that agrees with the wrong pose. The last few keyframes are
+        internally consistent, so they hold the pose where the global map does not.
+        """
+        pts = []
+        for kf in self.keyframes[-keyframes:]:
+            p = transform(self.body_points(kf["ranges"], kf["valid"]), kf["pose"])
+            keep = np.hypot(p[:, 0] - pose[0], p[:, 1] - pose[1]) < radius
+            if keep.any():
+                pts.append(p[keep])
+        if not pts:
+            return np.zeros((0, 2))
+        return np.vstack(pts)
+
     def initialise(self, pose, ranges, valid, step=0):
         self.pose = (float(pose[0]), float(pose[1]), float(pose[2]))
         self.odo_pose = self.pose
@@ -187,7 +206,14 @@ class Slam:
         self.odo_pose = integrate(self.odo_pose, odo_delta[0], odo_delta[1])
         odo_pose = self.odo_pose
         src = self.body_points(ranges, valid)
-        dst = self.map_points(pred)
+        # Match against the recent keyframes only while the rover is turning on the spot. That is
+        # where the global map misleads the matcher: with no translation to constrain the fit,
+        # structure across the room that agrees with the wrong pose wins. While it is driving, the
+        # global map is the better target and the pose is well constrained.
+        if self.local_on_rotate and abs(odo_delta[0]) < 0.02:
+            dst = self.local_points(pred)
+        else:
+            dst = self.map_points(pred)
         pose, rms, frac = icp(src, dst, pred)
         self.last_rms = rms
         if rms < 0.10 and frac > 0.40:
