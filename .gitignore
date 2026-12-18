@@ -1,0 +1,4 @@
+results/cache/
+results/cache_*/
+__pycache__/
+*.pyc
