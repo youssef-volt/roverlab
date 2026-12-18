@@ -182,6 +182,14 @@ def run_mission(cfg):
             idx = plan.nearest_path_index(path, cell, pose_est)
             need_plan = plan.path_blocked(path, map_clear, cell,
                                           cfg.robot_radius_m + plan.PLANNING_MARGIN_M, idx)
+            if not need_plan:
+                # Reaching the end of the route means the route is finished, not that the rover
+                # should sit on its last waypoint for the rest of the budget: one mission planned
+                # once, drove 7.5 m to a frontier and stayed there for 800 steps.
+                end = path[-1]
+                if math.hypot((end[1] + 0.5) * cell - pose_est[0],
+                              (end[0] + 0.5) * cell - pose_est[1]) < 0.45:
+                    need_plan = True
             if not need_plan and not path_is_goal:
                 strict_now = plan.plan_free_mask(front.map.occupied_mask(),
                                                  front.map.unknown_mask(), cell,

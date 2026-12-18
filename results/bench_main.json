@@ -14,26 +14,26 @@
    "median": 0.897
   },
   "map_occupied_iou": {
-   "median": 0.661
+   "median": 0.647
   },
   "map_occupied_precision": {
-   "median": 0.785
+   "median": 0.777
   },
   "map_free_agreement": {
-   "median": 0.98
+   "median": 0.978
   },
   "pose_error_m": {
    "median": 0.061
   },
   "loop_closures": 19,
   "cpu_per_op_s": {
-   "median": 0.115
+   "median": 0.124
   },
   "worlds": 12,
   "world_start": 1,
   "seeds_per_world": 2,
   "max_steps": 900,
-  "code_version": "d31db87ea153",
+  "code_version": "0c02b86a8e65",
   "no_slam": false
  },
  "runs": [
@@ -61,8 +61,8 @@
     "seen_fraction": 0.4494
    },
    "counters": {
-    "plans": 11,
-    "plans_to_goal": 5,
+    "plans": 12,
+    "plans_to_goal": 6,
     "plans_optimistic": 0,
     "plans_to_frontier": 6,
     "plans_failed": 0,
@@ -73,8 +73,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 2.01,
-   "cpu_per_op_s": 0.1367
+   "cpu_s": 1.91,
+   "cpu_per_op_s": 0.1299
   },
   {
    "world": 1,
@@ -112,8 +112,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 3.35,
-   "cpu_per_op_s": 0.1632
+   "cpu_s": 3.46,
+   "cpu_per_op_s": 0.1689
   },
   {
    "world": 2,
@@ -139,8 +139,8 @@
     "seen_fraction": 0.4678
    },
    "counters": {
-    "plans": 3,
-    "plans_to_goal": 1,
+    "plans": 4,
+    "plans_to_goal": 2,
     "plans_optimistic": 0,
     "plans_to_frontier": 2,
     "plans_failed": 0,
@@ -151,8 +151,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 0.67,
-   "cpu_per_op_s": 0.0882
+   "cpu_s": 0.69,
+   "cpu_per_op_s": 0.0905
   },
   {
    "world": 2,
@@ -178,8 +178,8 @@
     "seen_fraction": 0.4583
    },
    "counters": {
-    "plans": 3,
-    "plans_to_goal": 1,
+    "plans": 4,
+    "plans_to_goal": 2,
     "plans_optimistic": 0,
     "plans_to_frontier": 2,
     "plans_failed": 0,
@@ -191,7 +191,7 @@
     "replans_after_block": 0
    },
    "cpu_s": 0.65,
-   "cpu_per_op_s": 0.0851
+   "cpu_per_op_s": 0.0852
   },
   {
    "world": 3,
@@ -229,8 +229,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 0.94,
-   "cpu_per_op_s": 0.0908
+   "cpu_s": 0.97,
+   "cpu_per_op_s": 0.0939
   },
   {
    "world": 3,
@@ -269,7 +269,7 @@
     "replans_after_block": 0
    },
    "cpu_s": 0.82,
-   "cpu_per_op_s": 0.1096
+   "cpu_per_op_s": 0.1091
   },
   {
    "world": 4,
@@ -295,8 +295,8 @@
     "seen_fraction": 0.6238
    },
    "counters": {
-    "plans": 10,
-    "plans_to_goal": 2,
+    "plans": 11,
+    "plans_to_goal": 3,
     "plans_optimistic": 0,
     "plans_to_frontier": 8,
     "plans_failed": 0,
@@ -307,8 +307,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 5.93,
-   "cpu_per_op_s": 0.1713
+   "cpu_s": 5.82,
+   "cpu_per_op_s": 0.1683
   },
   {
    "world": 4,
@@ -334,8 +334,8 @@
     "seen_fraction": 0.619
    },
    "counters": {
-    "plans": 8,
-    "plans_to_goal": 1,
+    "plans": 9,
+    "plans_to_goal": 2,
     "plans_optimistic": 0,
     "plans_to_frontier": 7,
     "plans_failed": 0,
@@ -346,8 +346,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 2.8,
-   "cpu_per_op_s": 0.1445
+   "cpu_s": 2.7,
+   "cpu_per_op_s": 0.139
   },
   {
    "world": 5,
@@ -385,8 +385,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 6.93,
-   "cpu_per_op_s": 0.1029
+   "cpu_s": 7.07,
+   "cpu_per_op_s": 0.1049
   },
   {
    "world": 5,
@@ -424,8 +424,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 6.5,
-   "cpu_per_op_s": 0.1052
+   "cpu_s": 6.48,
+   "cpu_per_op_s": 0.1048
   },
   {
    "world": 6,
@@ -463,8 +463,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 16.03,
-   "cpu_per_op_s": 0.1781
+   "cpu_s": 15.83,
+   "cpu_per_op_s": 0.1758
   },
   {
    "world": 6,
@@ -502,8 +502,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 8.54,
-   "cpu_per_op_s": 0.1512
+   "cpu_s": 8.66,
+   "cpu_per_op_s": 0.1532
   },
   {
    "world": 7,
@@ -512,37 +512,37 @@
    "failure": "timeout",
    "steps": 900,
    "time_s": 90.0,
-   "path_m": 12.767,
+   "path_m": 12.746,
    "reference_m": 8.41,
-   "path_ratio": 1.5182,
-   "final_dist_m": 0.736,
-   "pose_error_m": 0.8177,
+   "path_ratio": 1.5156,
+   "final_dist_m": 0.74,
+   "pose_error_m": 0.8174,
    "heading_error_rad": 0.0347,
    "loop_closures": 0,
    "match_failures": 812,
    "rebuilds": 0,
    "map": {
-    "occupied_precision": 0.5032,
-    "occupied_recall": 0.2081,
-    "occupied_iou": 0.1727,
-    "free_agreement": 0.8638,
+    "occupied_precision": 0.5028,
+    "occupied_recall": 0.2071,
+    "occupied_iou": 0.1719,
+    "free_agreement": 0.8637,
     "seen_fraction": 0.4714
    },
    "counters": {
-    "plans": 36,
-    "plans_to_goal": 31,
+    "plans": 162,
+    "plans_to_goal": 157,
     "plans_optimistic": 0,
     "plans_to_frontier": 5,
     "plans_failed": 0,
-    "steps_blocked": 2,
+    "steps_blocked": 3,
     "steps_recovery": 0,
     "turns_in_place": 0,
     "escapes": 0,
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 2.83,
-   "cpu_per_op_s": 0.0314
+   "cpu_s": 3.04,
+   "cpu_per_op_s": 0.0338
   },
   {
    "world": 7,
@@ -568,8 +568,8 @@
     "seen_fraction": 0.4212
    },
    "counters": {
-    "plans": 4,
-    "plans_to_goal": 2,
+    "plans": 5,
+    "plans_to_goal": 3,
     "plans_optimistic": 0,
     "plans_to_frontier": 2,
     "plans_failed": 0,
@@ -580,8 +580,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 0.94,
-   "cpu_per_op_s": 0.087
+   "cpu_s": 0.93,
+   "cpu_per_op_s": 0.0864
   },
   {
    "world": 8,
@@ -607,8 +607,8 @@
     "seen_fraction": 0.5525
    },
    "counters": {
-    "plans": 2,
-    "plans_to_goal": 1,
+    "plans": 3,
+    "plans_to_goal": 2,
     "plans_optimistic": 0,
     "plans_to_frontier": 1,
     "plans_failed": 0,
@@ -646,8 +646,8 @@
     "seen_fraction": 0.5508
    },
    "counters": {
-    "plans": 2,
-    "plans_to_goal": 1,
+    "plans": 3,
+    "plans_to_goal": 2,
     "plans_optimistic": 0,
     "plans_to_frontier": 1,
     "plans_failed": 0,
@@ -658,8 +658,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 0.59,
-   "cpu_per_op_s": 0.0682
+   "cpu_s": 0.6,
+   "cpu_per_op_s": 0.0686
   },
   {
    "world": 9,
@@ -697,8 +697,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 3.04,
-   "cpu_per_op_s": 0.1464
+   "cpu_s": 2.99,
+   "cpu_per_op_s": 0.1439
   },
   {
    "world": 9,
@@ -736,8 +736,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 3.66,
-   "cpu_per_op_s": 0.1632
+   "cpu_s": 3.56,
+   "cpu_per_op_s": 0.1588
   },
   {
    "world": 10,
@@ -746,37 +746,37 @@
    "failure": "timeout",
    "steps": 900,
    "time_s": 90.0,
-   "path_m": 7.469,
+   "path_m": 30.183,
    "reference_m": 20.101,
-   "path_ratio": 0.3716,
-   "final_dist_m": 1.068,
-   "pose_error_m": 0.0203,
-   "heading_error_rad": 0.0136,
+   "path_ratio": 1.5016,
+   "final_dist_m": 4.61,
+   "pose_error_m": 0.0572,
+   "heading_error_rad": 0.0257,
    "loop_closures": 0,
-   "match_failures": 0,
+   "match_failures": 125,
    "rebuilds": 0,
    "map": {
-    "occupied_precision": 0.821,
-    "occupied_recall": 0.8495,
-    "occupied_iou": 0.7167,
-    "free_agreement": 0.9867,
-    "seen_fraction": 0.3381
+    "occupied_precision": 0.7777,
+    "occupied_recall": 0.7831,
+    "occupied_iou": 0.6399,
+    "free_agreement": 0.9733,
+    "seen_fraction": 0.7872
    },
    "counters": {
-    "plans": 1,
-    "plans_to_goal": 0,
-    "plans_optimistic": 0,
-    "plans_to_frontier": 1,
+    "plans": 32,
+    "plans_to_goal": 3,
+    "plans_optimistic": 2,
+    "plans_to_frontier": 27,
     "plans_failed": 0,
-    "steps_blocked": 4,
+    "steps_blocked": 33,
     "steps_recovery": 0,
     "turns_in_place": 0,
-    "escapes": 0,
-    "escape_steps": 0,
+    "escapes": 2,
+    "escape_steps": 120,
     "replans_after_block": 0
    },
-   "cpu_s": 9.72,
-   "cpu_per_op_s": 0.108
+   "cpu_s": 15.53,
+   "cpu_per_op_s": 0.1725
   },
   {
    "world": 10,
@@ -814,8 +814,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 5.15,
-   "cpu_per_op_s": 0.1025
+   "cpu_s": 4.95,
+   "cpu_per_op_s": 0.0985
   },
   {
    "world": 11,
@@ -853,8 +853,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 4.53,
-   "cpu_per_op_s": 0.1547
+   "cpu_s": 4.44,
+   "cpu_per_op_s": 0.1516
   },
   {
    "world": 11,
@@ -892,8 +892,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.86,
-   "cpu_per_op_s": 0.12
+   "cpu_s": 1.84,
+   "cpu_per_op_s": 0.1185
   },
   {
    "world": 12,
@@ -931,8 +931,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 7.66,
-   "cpu_per_op_s": 0.2006
+   "cpu_s": 7.62,
+   "cpu_per_op_s": 0.1995
   },
   {
    "world": 12,
@@ -958,8 +958,8 @@
     "seen_fraction": 0.7332
    },
    "counters": {
-    "plans": 79,
-    "plans_to_goal": 1,
+    "plans": 80,
+    "plans_to_goal": 2,
     "plans_optimistic": 0,
     "plans_to_frontier": 78,
     "plans_failed": 0,
@@ -970,8 +970,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 14.27,
-   "cpu_per_op_s": 0.2354
+   "cpu_s": 13.94,
+   "cpu_per_op_s": 0.23
   }
  ]
 }
