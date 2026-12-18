@@ -17,9 +17,13 @@ from .odometry import integrate, wrap
 KEYFRAME_M = 0.40
 LOOP_RADIUS_M = 1.20
 LOOP_MIN_GAP = 12
-LOOP_MAX_RMS_M = 0.06
-LOOP_MIN_INLIERS = 0.55
-LOOP_MAX_CORRECTION_M = 1.00
+#: A closure has to be a tight match, not a plausible one. At 0.06 m RMS and 55% inliers the gate
+#: accepted 12 closures in one 20 m mission and the pose graph believed them: the final pose error
+#: went from 0.07 m to 0.63 m and the rover parked on a goal that was 0.65 m away. A false closure
+#: is worse than no closure, because it moves every keyframe in the window.
+LOOP_MAX_RMS_M = 0.035
+LOOP_MIN_INLIERS = 0.75
+LOOP_MAX_CORRECTION_M = 0.35
 ICP_ITERS = 12
 ICP_GATE_M = 0.35
 ICP_MAX_STEP_M = 0.60
