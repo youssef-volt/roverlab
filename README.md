@@ -118,10 +118,20 @@ Median over the 16 arrivals: 30.3 s to the goal, path
    0.35 m): **16 of 24**. `11w0` arrives, and its pose error falls from
    0.63 m to 0.07 m.
 
-Two dead ends are kept in the history as negative results rather than deleted: a stopping-distance
-veto horizon with displacement-based escape (4 of 24, nine dynamic contacts), and a verification
-behaviour that rotated on the spot whenever the estimate claimed "arrived" (cost one arrival,
-recovered nothing).
+Three dead ends are kept in the history as negative results rather than deleted:
+
+- a stopping-distance veto horizon with displacement-based escape: 4 of 24, nine dynamic contacts;
+- a verification behaviour that rotated on the spot whenever the estimate claimed "arrived": cost
+  one arrival, recovered nothing;
+- moving-obstacle tracking. The attempt clustered the scan returns the map did not explain,
+  associated them across steps, confirmed a track after three steps and 0.25 m of travel, and had
+  the arc veto check the predicted position while dropping a track's own returns from the static
+  set. It did not work: a cluster of wall returns jitters by a few centimetres between scans, which
+  is 0.3 m/s of implied velocity, so walls were confirmed as movers, their returns left the static
+  gate, and a mission that used to arrive gained a *static* collision. `11w0`, which now arrives,
+  timed out on that build. Reverted. Mover prediction needs a classifier that can tell a moving
+  cluster from a jittering wall before it can be trusted, and that is the next thing to build, not
+  the gate that consumes it.
 
 ## Limits of the benchmark itself
 
@@ -136,7 +146,9 @@ recovered nothing).
 
 ## Next
 
-1. Predict the movers over the arc horizon and gate on the prediction; that is 4 of the 8 failures.
+1. Tell a moving cluster from a jittering wall, then predict the movers over the arc horizon. The
+   gate alone is not the problem and a gate fed by a bad classifier is worse than no gate: 4 of the
+   8 remaining failures are dynamic contacts.
 2. Stop the long detours: `11w1` and `10w1` drive 26 to 28 m for an 18 to 20 m reference. The next
    lever is the cost the frontier target uses, which currently trades distance to the goal against
    distance already driven with fixed weights.
