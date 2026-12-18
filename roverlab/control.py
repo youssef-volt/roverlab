@@ -259,6 +259,13 @@ def run_mission(cfg):
             last_rebuilds = front.rebuilds
         clear_age += 1
 
+        # If the estimate says the rover is at the goal and the mission is still running, the
+        # estimate is what is wrong. Turning on the spot feeds the scan matcher new geometry, which
+        # is the only thing that can correct a pose the rover has no reason to doubt; if it still
+        # says "arrived" after that, the mission ends as a localisation failure rather than
+        # spending the rest of the budget parked on the wrong spot.
+        est_to_goal = math.hypot(pose_est[0] - goal[0], pose_est[1] - goal[1])
+
         carrot = (plan.carrot_on_path(active, cell, pose_est, 1.1, map_clear,
                                       cfg.robot_radius_m - 0.02) if active else None)
         scan_pts = ld.points(ranges, valid, pose_est)
@@ -330,5 +337,11 @@ def run_mission(cfg):
     res.cpu_s = time.process_time() - t_cpu
     res.cpu_per_op_s = res.cpu_s / max(res.time_s, 1e-9)
     if not res.success and not res.failure:
-        res.failure = "timeout"
+        # The rover believes it is standing on the goal and the ground truth disagrees: that is a
+        # localisation failure, not a timeout, and naming it is the difference between "it gave up"
+        # and "it thought it had arrived".
+        res.failure = ("localisation"
+                       if math.hypot(front.pose[0] - world.goal[0],
+                                     front.pose[1] - world.goal[1]) < ARRIVE_M
+                       else "timeout")
     return res

@@ -35,7 +35,9 @@ Every mission is scored from the true pose, never the estimated one:
 
 - **arrival**: true pose within 0.35 m of the goal before the budget runs out
 - **failure mode**: `collision_static` (body disc touches the ground-truth grid), `collision_dynamic`
-  (body touches a moving obstacle), `timeout`
+  (body touches a moving obstacle), `localisation` (the run ends with the rover's own estimate
+  inside the arrival tolerance while the true pose is not, so it stopped believing it was somewhere
+  it was not), `timeout`
 - **path length** against the shortest feasible path on the ground-truth grid inflated by the body
   radius (Dijkstra), as a ratio
 - **map agreement** against the ground truth over the cells the rover has an opinion about
@@ -44,7 +46,7 @@ Every mission is scored from the true pose, never the estimated one:
 
 ## Result: 15 of 24 missions arrive (62%)
 
-Failure modes: timeout 5, collision_dynamic 4. Failing missions: 3w0, 3w1, 4w1, 6w0, 6w1, 10w0, 10w1, 11w0, 11w1.
+Failure modes: collision_dynamic 4, timeout 4, localisation 1. Failing missions: 3w0, 3w1, 4w1, 6w0, 6w1, 10w0, 10w1, 11w0, 11w1.
 
 | world | seed | outcome | failure | steps | path m | reference m | ratio | map IoU | pose err m |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -68,7 +70,7 @@ Failure modes: timeout 5, collision_dynamic 4. Failing missions: 3w0, 3w1, 4w1, 
 | 9 | 1 | arrived | - | 489 | 17.17 | 15.80 | 1.09 | 0.53 | 0.06 |
 | 10 | 0 | failed | timeout | 900 | 7.72 | 20.10 | 0.38 | 0.11 | 0.12 |
 | 10 | 1 | failed | timeout | 900 | 29.49 | 20.10 | 1.47 | 0.22 | 0.44 |
-| 11 | 0 | failed | timeout | 900 | 22.69 | 18.55 | 1.22 | 0.14 | 0.63 |
+| 11 | 0 | failed | localisation | 900 | 22.69 | 18.55 | 1.22 | 0.14 | 0.63 |
 | 11 | 1 | failed | timeout | 900 | 27.30 | 18.55 | 1.47 | 0.57 | 0.08 |
 | 12 | 0 | arrived | - | 480 | 18.05 | 11.68 | 1.55 | 0.17 | 0.72 |
 | 12 | 1 | arrived | - | 461 | 18.18 | 11.68 | 1.56 | 0.16 | 1.09 |
@@ -76,7 +78,7 @@ Failure modes: timeout 5, collision_dynamic 4. Failing missions: 3w0, 3w1, 4w1, 
 Median over the 15 arrivals: 24.8 s to the goal, path
 0.923x the shortest feasible path, map occupied IoU
 0.399. Median over all runs: CPU
-0.127 s per second of operation.
+0.114 s per second of operation.
 
 ## What this baseline can do
 
@@ -88,18 +90,20 @@ Median over the 15 arrivals: 24.8 s to the goal, path
 - Hold a route. The plan is kept until the map invalidates it (a cell on it falls inside the body
   clearance band, or a real route to the goal appears), instead of being thrown away on a timer.
 - Keep the body out of walls: no static collision in any of the 24 missions.
-- Run at about 0.127 CPU-seconds per second of operation.
+- Run at about 0.114 CPU-seconds per second of operation.
 
 ## What it cannot do, measured
 
-- **It still runs out of time on the longest rooms.** 5
-  timeouts, all on worlds with a 16 to 20 m reference: `11w0` and `11w1` drive 22.7 and 27.3 m and
-  end 0.65 m and further out; `10w1` drives 29.5 m for a 20.1 m reference. The rover keeps finding
-  routes that do not survive contact with the map, and each detour costs steps it never gets back.
+- **It runs out of time on the longest rooms.** 4 timeouts, all
+  on worlds with a 16 to 20 m reference: `11w1` drives 27.3 m for 18.5 m, `10w1` 29.5 m for 20.1 m.
+  The rover keeps finding routes that do not survive contact with the map, and every detour costs
+  steps it never gets back.
+- **It stops on a goal that is not there.** `11w0` ends with its own estimate 0.07 m from the goal
+  and the truth 0.62 m away, with 0.66 m of pose error: the rover believes it has arrived and
+  parks. That is reported as `localisation`, and it is the honest name for a mission that failed at
+  the state estimate rather than at the driving.
 - **It does not predict the moving obstacles.** 4
   missions end in a dynamic contact. The veto reacts to where a mover is, not where it will be.
-- **It loses the pose when it turns a lot.** `10w0`, `10w1` and `6w1` end 0.7 to 2.0 m from true.
-  ICP gets no translation to work with when the rover rotates in place.
 - **Loop closure is effectively idle.** 65 closures across 24 missions:
   the revisit gate needs a keyframe within 1.2 m, and most missions never come back near one. The
   pose graph is implemented and unit-tested, but on this set it is mostly unused.
@@ -110,14 +114,18 @@ Median over the 15 arrivals: 24.8 s to the goal, path
    forward arc refused (852 of 900 steps blocked in one mission).
 2. A reverse arc in the fallback, and an escape rule that fires when the body is simply not moving
    rather than only when a known route stops working: **14 of 24**.
-3. Holding a route until the map invalidates it, instead of replanning every 30 steps: **15 of 24**.
-4. Exploring to the next frontier instead of planning optimistically all the way to the goal: still
-   **15 of 24**, but the wandering dropped (`10w0` went from 29.7 m driven to 7.7 m).
+3. Holding a route until the map invalidates it, instead of replanning every 30 steps, and exploring
+   to the next frontier instead of planning optimistically to the goal: **15 of 24**, and `10w0`
+   went from 29.7 m driven to 7.7 m.
+4. Separating `localisation` from `timeout`: no behaviour change, one mission relabelled honestly.
 
-A dead end is kept in the history as a negative result (commit "experiment: stopping-distance veto
-horizon, reverse arcs, displacement escape"): shortening the veto horizon to the stopping distance,
-measuring stuck as net displacement, and escaping on that, dropped the set to **4 of 24** with nine
-dynamic contacts. It was reverted.
+Two dead ends are kept in the history as negative results rather than deleted:
+
+- "experiment: stopping-distance veto horizon, reverse arcs, displacement escape" dropped the set to
+  **4 of 24** with nine dynamic contacts: the rover drove 20 m or more per mission and never
+  converged.
+- A verification behaviour that rotated on the spot once the estimate claimed "arrived" for 40
+  steps cost one arrival and recovered nothing, so it was removed; the label stayed.
 
 ## Limits of the benchmark itself
 
@@ -132,10 +140,9 @@ dynamic contacts. It was reverted.
 
 ## Next
 
-1. Finish the approach: `11w0` ends 0.65 m out after 22.7 m of driving. The last metre is where the
-   arc veto and the arrival tolerance fight, and it needs its own handling.
+1. Make the pose survive the long missions: a rotation prior on the keyframe edges, matching against
+   a local map when the rover has not translated, and loop closure that actually fires. This is what
+   `11w0` fails on.
 2. Predict the movers over the arc horizon and gate on the prediction.
-3. Constrain the pose during in-place rotation: a rotation prior on the keyframe edges, or matching
-   against a local map when the rover has not translated.
-4. Figures generated from the committed code, and the degradation sweeps over clutter, range noise
+3. Figures generated from the committed code, and the degradation sweeps over clutter, range noise
    and odometry drift that `bench.py` already supports.
