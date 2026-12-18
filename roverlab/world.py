@@ -169,7 +169,9 @@ def generate(seed, clutter=1.0, size_m=SIZE_M, cell_m=CELL_M, n_movers=3):
             c = tuple(int(v) for v in free_cells[rng.integers(len(free_cells))])
             mx, my = (c[1] + 0.5) * cell_m, (c[0] + 0.5) * cell_m
             r = float(rng.uniform(0.25, 0.45))
-            if math.hypot(mx - sx, my - sy) < 2.0 or dist[c] < r + 0.05:
+            # no mover starts near the start pose: a mover driving over a rover that has not moved
+            # yet measures the spawn, not the navigation
+            if math.hypot(mx - sx, my - sy) < 2.5 or dist[c] < r + 0.05:
                 continue
             if any(math.hypot(mx - o.x, my - o.y) < r + o.r + 0.3 for o in movers):
                 continue

@@ -83,6 +83,34 @@ def plan_free_mask(occ, unknown, cell_m, robot_r, goal, rover):
     return free
 
 
+def optimistic_free(occ, cell_m, robot_r, goal, rover):
+    """Cells a path may use when exploring: unknown space is assumed passable, obstacles are not.
+
+    A strict plan only uses known-free cells, which is right for driving but leaves a rover with
+    nothing to do when every known-free cell next to the unknown is inside the body-clearance band
+    around an obstacle. That is exactly a rover standing in a pocket: it can see, and every frontier
+    it can see is a wall. Planning optimistically through the unknown gives it a direction, and the
+    local planner still refuses to drive into anything it can see.
+    """
+    free = gridops.inflate_free(occ, robot_r + PLANNING_MARGIN_M, cell_m)
+    free |= disc_mask(occ.shape, cell_m, goal[0], goal[1], robot_r + PLANNING_MARGIN_M)
+    free |= disc_mask(occ.shape, cell_m, rover[0], rover[1], robot_r + PLANNING_MARGIN_M)
+    return free
+
+
+def nearest_unknown(free, unknown, cell_m, rover_cell):
+    """The unexplored cell that is cheapest to reach over `free`."""
+    cand = unknown & free
+    if not cand.any():
+        return None
+    d = gridops.geodesic(free, rover_cell)
+    cost = np.where(cand, d, np.inf)
+    if not np.isfinite(cost).any():
+        return None
+    k = np.unravel_index(int(np.argmin(cost)), cost.shape)
+    return (int(k[0]), int(k[1]))
+
+
 def frontier_target(free, unknown, cell_m, rover_cell, goal):
     """The reachable known-free cell next to the unknown that is cheapest to visit on the way."""
     grown = np.zeros_like(unknown)

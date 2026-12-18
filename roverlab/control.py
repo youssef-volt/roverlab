@@ -134,7 +134,8 @@ def run_mission(cfg):
     odo_pose = pose_true
 
     res = Result(world=cfg.world, seed=cfg.seed, reference_m=world.reference_m)
-    cnt = {"plans": 0, "plans_to_goal": 0, "plans_to_frontier": 0, "plans_failed": 0,
+    cnt = {"plans": 0, "plans_to_goal": 0, "plans_optimistic": 0, "plans_to_frontier": 0,
+           "plans_failed": 0,
            "steps_blocked": 0, "steps_recovery": 0, "turns_in_place": 0, "escapes": 0,
            "escape_steps": 0, "replans_after_block": 0}
 
@@ -161,23 +162,30 @@ def run_mission(cfg):
         if need_plan and escape_left == 0:
             occ = front.map.occupied_mask()
             unknown = front.map.unknown_mask()
-            free = plan.plan_free_mask(occ, unknown, cell, cfg.robot_radius_m, goal, pose_est)
             rover_cell = (int(pose_est[1] / cell), int(pose_est[0] / cell))
             goal_cell = (int(goal[1] / cell), int(goal[0] / cell))
-            path = plan.astar(free, rover_cell, goal_cell)
+            strict = plan.plan_free_mask(occ, unknown, cell, cfg.robot_radius_m, goal, pose_est)
+            path = plan.astar(strict, rover_cell, goal_cell)
             path_is_goal = path is not None
             if path is not None:
                 cnt["plans"] += 1
                 cnt["plans_to_goal"] += 1
             else:
-                ft = plan.frontier_target(free, unknown, cell, rover_cell, goal)
-                path = plan.astar(free, rover_cell, ft) if ft is not None else None
-                path_is_goal = False
+                # No known route to the goal. Head for it through the unexplored, which is both the
+                # fastest way to find a route and the way a rover in a pocket gets a direction.
+                optimistic = plan.optimistic_free(occ, cell, cfg.robot_radius_m, goal, pose_est)
+                path = plan.astar(optimistic, rover_cell, goal_cell)
                 if path is not None:
                     cnt["plans"] += 1
-                    cnt["plans_to_frontier"] += 1
+                    cnt["plans_optimistic"] += 1
                 else:
-                    cnt["plans_failed"] += 1
+                    tgt = plan.nearest_unknown(optimistic, unknown, cell, rover_cell)
+                    path = plan.astar(optimistic, rover_cell, tgt) if tgt is not None else None
+                    if path is not None:
+                        cnt["plans"] += 1
+                        cnt["plans_to_frontier"] += 1
+                    else:
+                        cnt["plans_failed"] += 1
             if blocked >= BLOCKED_REPLAN:
                 cnt["replans_after_block"] += 1
             blocked = 0

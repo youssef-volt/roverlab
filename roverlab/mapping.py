@@ -44,7 +44,11 @@ class OccupancyMap:
         free = valid[:, None] & (s[None, :] < (ranges - 1.5 * cell)[:, None])
         flat_free = (ii * self.n + jj)[free]
 
-        rv = ranges[valid]
+        # The beam stopped somewhere inside the cell it hit, but its range is measured to the last
+        # sample before that cell, so the endpoint is pushed half a cell further out. Without this
+        # the occupied evidence lands in the free cell in front of every wall and the map marks the
+        # wall itself as unknown, which shows up as an occupied recall near 0.1.
+        rv = ranges[valid] + 0.5 * cell
         ei = ((pose[1] + rv * np.sin(a[valid])) / cell).astype(np.int32)
         ej = ((pose[0] + rv * np.cos(a[valid])) / cell).astype(np.int32)
         np.clip(ei, 0, self.n - 1, out=ei)

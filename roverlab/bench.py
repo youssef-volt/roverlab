@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import os
+import pathlib
 import statistics
 import time
 
@@ -19,8 +20,18 @@ MAIN_SEEDS = 2
 MAIN_STEPS = control.MAX_STEPS
 
 
+def code_version():
+    """Hash of every source file, so a cached record can only belong to the code that made it."""
+    h = hashlib.sha1()
+    for path in sorted(pathlib.Path(__file__).parent.glob("*.py")):
+        h.update(path.name.encode())
+        h.update(path.read_bytes())
+    return h.hexdigest()[:12]
+
+
 def mission_key(world, seed, cfg):
     blob = json.dumps({"w": world, "s": seed, "steps": cfg.max_steps, "clutter": cfg.clutter,
+                       "code": code_version(),
                        "rn": cfg.range_noise_m, "dp": cfg.dropout_p,
                        "os": cfg.odo_scale_error, "slam": cfg.use_slam,
                        "esc": cfg.use_escape}, sort_keys=True)
@@ -142,6 +153,7 @@ def main(argv=None):
     summary["world_start"] = args.world_start
     summary["seeds_per_world"] = seeds
     summary["max_steps"] = MAIN_STEPS
+    summary["code_version"] = code_version()
     summary["no_slam"] = bool(overrides)
     name = "bench_main.json" if args.world_start == 1 else "bench_main_%d.json" % args.world_start
     if overrides:
