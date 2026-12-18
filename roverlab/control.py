@@ -93,6 +93,8 @@ class Result:
     decisions: list = field(default_factory=list)
     #: per-step mover-classifier output against the ground truth, when Config.track is set
     track_log: list = field(default_factory=list)
+    #: the occupancy map the rover built, for the figures (not serialised by the benchmark)
+    map_obj: object = None
 
 
 def _turn_sign(pose, carrot):
@@ -397,6 +399,7 @@ def run_mission(cfg):
     res.match_failures = front.match_failures
     res.rebuilds = front.rebuilds
     res.map = front.map.agreement(world.grid)
+    res.map_obj = front.map
     res.counters = cnt
     res.cpu_s = time.process_time() - t_cpu
     res.cpu_per_op_s = res.cpu_s / max(res.time_s, 1e-9)
