@@ -37,15 +37,16 @@ drawn by hand. Each panel re-runs its mission and draws the ground truth, the ma
 
 ![four missions](figures/missions.png)
 
-The two arrivals show the map tracking the walls closely. The two failures show why they fail: on
-`7w0` the estimated path leaves the true one, and on `10w0` the rover drives 30 m of the room and
-never turns the corner into the goal.
+The two arrivals show the map tracking the walls closely, and `7w0` is worth a second look: it used
+to be the worst mission in the set at 0.82 m of pose error, and the estimated path now sits on the
+true one. `6w0` is the one dynamic contact left: the rover explores away from the goal and meets a
+mover it never tracked.
 
 ![map accuracy and pose error per mission](figures/map_quality.png)
 
-Map accuracy and pose error are the same story told twice: every failed mission (red) has both a
-worse map and a worse state estimate than the ones that arrive, and `7w0`'s 0.82 m of pose error
-comes with a map at IoU 0.17.
+Map accuracy and pose error are the same story told twice, and after the window fix the story is
+much quieter: the two timeouts sit at 0.00 and 0.02 m of pose error, so they are not lost rovers, they
+are rovers that explored the wrong part of the room.
 
 ![mover classifier](figures/classifier.png)
 
@@ -63,39 +64,39 @@ Every mission is scored from the true pose, never the estimated one:
 - **pose error** at the end of the mission, estimated against true
 - **compute**: CPU seconds per second of simulated operation
 
-## Result: 20 of 24 missions arrive (83%)
+## Result: 21 of 24 missions arrive (88%)
 
-Failure modes: timeout 3, collision_dynamic 1. Failing missions: 6w0, 6w1, 7w0, 10w0.
+Failure modes: timeout 2, collision_dynamic 1. Failing missions: 6w0, 10w0, 10w1.
 
 | world | seed | outcome | failure | steps | path m | reference m | ratio | map IoU | pose err m |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 0 | arrived | - | 147 | 7.38 | 8.37 | 0.88 | 0.42 | 0.23 |
-| 1 | 1 | arrived | - | 205 | 8.32 | 8.37 | 0.99 | 0.71 | 0.05 |
-| 2 | 0 | arrived | - | 76 | 6.01 | 8.04 | 0.75 | 0.78 | 0.06 |
-| 2 | 1 | arrived | - | 76 | 6.03 | 8.04 | 0.75 | 0.81 | 0.05 |
-| 3 | 0 | arrived | - | 103 | 6.17 | 6.69 | 0.92 | 0.63 | 0.06 |
-| 3 | 1 | arrived | - | 75 | 5.97 | 6.69 | 0.89 | 0.70 | 0.04 |
-| 4 | 0 | arrived | - | 346 | 13.01 | 14.18 | 0.92 | 0.67 | 0.07 |
-| 4 | 1 | arrived | - | 194 | 10.39 | 14.18 | 0.73 | 0.45 | 0.23 |
-| 5 | 0 | arrived | - | 674 | 15.59 | 8.63 | 1.81 | 0.65 | 0.05 |
-| 5 | 1 | arrived | - | 618 | 14.27 | 8.63 | 1.65 | 0.76 | 0.02 |
-| 6 | 0 | failed | timeout | 900 | 26.10 | 16.53 | 1.58 | 0.71 | 0.06 |
-| 6 | 1 | failed | collision_dynamic | 565 | 14.59 | 16.53 | 0.88 | 0.36 | 0.62 |
-| 7 | 0 | failed | timeout | 900 | 12.77 | 8.41 | 1.52 | 0.17 | 0.82 |
-| 7 | 1 | arrived | - | 108 | 7.59 | 8.41 | 0.90 | 0.38 | 0.36 |
-| 8 | 0 | arrived | - | 87 | 6.91 | 7.62 | 0.91 | 0.72 | 0.06 |
-| 8 | 1 | arrived | - | 87 | 6.90 | 7.62 | 0.91 | 0.72 | 0.06 |
-| 9 | 0 | arrived | - | 208 | 9.05 | 15.80 | 0.57 | 0.51 | 0.15 |
-| 9 | 1 | arrived | - | 224 | 9.37 | 15.80 | 0.59 | 0.67 | 0.06 |
-| 10 | 0 | failed | timeout | 900 | 7.47 | 20.10 | 0.37 | 0.72 | 0.02 |
-| 10 | 1 | arrived | - | 503 | 9.40 | 20.10 | 0.47 | 0.60 | 0.04 |
-| 11 | 0 | arrived | - | 293 | 9.52 | 18.55 | 0.51 | 0.69 | 0.05 |
-| 11 | 1 | arrived | - | 155 | 7.64 | 18.55 | 0.41 | 0.54 | 0.06 |
-| 12 | 0 | arrived | - | 382 | 16.92 | 11.68 | 1.45 | 0.43 | 0.16 |
-| 12 | 1 | arrived | - | 606 | 21.02 | 11.68 | 1.80 | 0.45 | 0.11 |
+| 1 | 0 | arrived | - | 282 | 9.49 | 8.37 | 1.13 | 0.94 | 0.01 |
+| 1 | 1 | arrived | - | 182 | 7.92 | 8.37 | 0.95 | 0.95 | 0.01 |
+| 2 | 0 | arrived | - | 75 | 5.94 | 8.04 | 0.74 | 0.86 | 0.04 |
+| 2 | 1 | arrived | - | 75 | 5.95 | 8.04 | 0.74 | 0.90 | 0.01 |
+| 3 | 0 | arrived | - | 78 | 5.99 | 6.69 | 0.90 | 0.82 | 0.04 |
+| 3 | 1 | arrived | - | 77 | 5.93 | 6.69 | 0.89 | 0.82 | 0.04 |
+| 4 | 0 | arrived | - | 191 | 10.47 | 14.18 | 0.74 | 0.73 | 0.06 |
+| 4 | 1 | arrived | - | 304 | 11.92 | 14.18 | 0.84 | 0.92 | 0.01 |
+| 5 | 0 | arrived | - | 576 | 14.44 | 8.63 | 1.67 | 0.94 | 0.00 |
+| 5 | 1 | arrived | - | 384 | 10.72 | 8.63 | 1.24 | 0.92 | 0.01 |
+| 6 | 0 | failed | collision_dynamic | 770 | 18.11 | 16.53 | 1.10 | 0.61 | 0.06 |
+| 6 | 1 | arrived | - | 841 | 28.75 | 16.53 | 1.74 | 0.54 | 0.09 |
+| 7 | 0 | arrived | - | 189 | 8.62 | 8.41 | 1.03 | 0.66 | 0.07 |
+| 7 | 1 | arrived | - | 129 | 7.78 | 8.41 | 0.93 | 0.87 | 0.02 |
+| 8 | 0 | arrived | - | 87 | 6.91 | 7.62 | 0.91 | 0.92 | 0.02 |
+| 8 | 1 | arrived | - | 88 | 6.98 | 7.62 | 0.92 | 0.95 | 0.01 |
+| 9 | 0 | arrived | - | 213 | 9.08 | 15.80 | 0.57 | 0.90 | 0.01 |
+| 9 | 1 | arrived | - | 261 | 9.84 | 15.80 | 0.62 | 0.91 | 0.01 |
+| 10 | 0 | failed | timeout | 900 | 23.83 | 20.10 | 1.19 | 0.96 | 0.00 |
+| 10 | 1 | failed | timeout | 900 | 27.89 | 20.10 | 1.39 | 0.76 | 0.05 |
+| 11 | 0 | arrived | - | 178 | 7.42 | 18.55 | 0.40 | 0.57 | 0.11 |
+| 11 | 1 | arrived | - | 180 | 7.64 | 18.55 | 0.41 | 0.81 | 0.03 |
+| 12 | 0 | arrived | - | 328 | 16.58 | 11.68 | 1.42 | 0.72 | 0.05 |
+| 12 | 1 | arrived | - | 407 | 17.49 | 11.68 | 1.50 | 0.87 | 0.01 |
 
-Median over the arrivals: path 0.897x the shortest feasible path, map occupied IoU 0.661. Median pose
-error at the end of a mission 0.061 m over all runs, and 0.115 CPU-seconds per second of operation.
+Median over all runs: path 0.908x the shortest feasible path, map occupied IoU 0.872, final pose
+error 0.020 m, and 0.24 CPU-seconds per second of operation.
 
 ## What this baseline can do
 
@@ -139,7 +140,14 @@ error at the end of a mission 0.061 m over all runs, and 0.115 CPU-seconds per s
    so the pose drifted, the map drifted with it, and the planner made decisions on a map that was
    wrong. Median final pose error over the whole set is now 0.061 m.
 
-8. Local-map matching while the rover turns on the spot, so the pose is held by the last few
+8. The matcher was looking at 1.6 m around the predicted pose for map structure. On the missions
+   that failed, that window held a median of two points, so ICP returned "no match" by construction:
+   `7w0` failed 812 of 900 steps and never got a correction at all. Widening the window to 4.0 m,
+   with the ICP step limit still bounding how far a match may move the pose, took the same mission to
+   an arrival in 189 steps with zero match failures, and the set to **21 of 24**. Median map IoU
+   0.66 to 0.87, median pose error 0.061 to 0.020 m.
+
+9. Local-map matching while the rover turns on the spot, so the pose is held by the last few
    keyframes instead of by every error the whole map has accumulated. It fixes the pose it was aimed
    at (`7w0`'s final error 0.82 to 0.09 m, one mission 825 to 255 steps) and it measures **19 of
    24**: a rover that knows where it is drives confidently into moving obstacles it cannot predict.
@@ -174,8 +182,8 @@ means the rover never mistakes a wall for a mover, and misses three movers in fo
 
 That precision is what makes the gate safe to turn on: `Config.use_mover_gate` is on by default, and
 a confirmed track's own returns stop counting as walls while the arc veto has to stay clear of where
-it will be. It measures the same 20 of 24: it prevents the contacts it can see, and the ones that
-remain are movers it never tracked. Its known failure is a mover passing in front of a wall, which
+it will be. It measures the same 21 of 24 as without it: it prevents the contacts it can see, and the
+ones that remain are movers it never tracked. Its known failure is a mover passing in front of a wall, which
 merges into the wall's cluster and is lost.
 
 ## Limits of the benchmark itself

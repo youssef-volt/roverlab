@@ -95,6 +95,8 @@ class Result:
     track_log: list = field(default_factory=list)
     #: the occupancy map the rover built, for the figures (not serialised by the benchmark)
     map_obj: object = None
+    #: the estimator itself, for diagnostics (not serialised by the benchmark)
+    slam_obj: object = None
 
 
 def _turn_sign(pose, carrot):
@@ -400,6 +402,7 @@ def run_mission(cfg):
     res.rebuilds = front.rebuilds
     res.map = front.map.agreement(world.grid)
     res.map_obj = front.map
+    res.slam_obj = front
     res.counters = cnt
     res.cpu_s = time.process_time() - t_cpu
     res.cpu_per_op_s = res.cpu_s / max(res.time_s, 1e-9)

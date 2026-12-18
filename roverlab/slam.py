@@ -30,6 +30,10 @@ ICP_ITERS = 12
 #: 1.2 m from the goal believing it had arrived, and 10w1 wandered. At 0.12 m both arrive and the
 #: final pose error drops to 0.06 and 0.04 m.
 ICP_GATE_M = 0.12
+#: How far around the predicted pose the matcher looks for map structure. At 1.6 m the window held
+#: a median of 2 points on the missions that failed, so the matcher returned "no match" by
+#: construction; the step limit, not the window, is what keeps this a local refinement.
+MATCH_RADIUS_M = 4.0
 ICP_MAX_STEP_M = 0.60
 
 
@@ -153,6 +157,9 @@ class Slam:
         self.edges = []
         self.loop_closures = 0
         self.match_failures = 0
+        #: one row per control step: (step, map points in the match window, rms, inlier fraction,
+        #: accepted). Small, and it is what answers "why did the matcher fail" instead of guessing.
+        self.match_log = []
         self.rebuilds = 0
         self.last_rms = float("nan")
         self.local_on_rotate = bool(local_on_rotate)
@@ -162,7 +169,8 @@ class Slam:
         r = ranges[valid]
         return np.stack([r * np.cos(a), r * np.sin(a)], axis=1)
 
-    def map_points(self, pose, radius=1.6):
+    def map_points(self, pose, radius=None):
+        radius = MATCH_RADIUS_M if radius is None else radius
         mask = self.map.occupied_mask()
         cell = self.cell_m
         i0 = max(0, int((pose[1] - radius) / cell))
@@ -216,7 +224,9 @@ class Slam:
             dst = self.map_points(pred)
         pose, rms, frac = icp(src, dst, pred)
         self.last_rms = rms
-        if rms < 0.10 and frac > 0.40:
+        ok = rms < 0.10 and frac > 0.40
+        self.match_log.append((step, int(len(dst)), float(rms), float(frac), bool(ok)))
+        if ok:
             self.pose = pose
         else:
             self.pose = pred
