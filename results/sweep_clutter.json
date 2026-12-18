@@ -1,0 +1,44 @@
+{
+ "sweep": "clutter",
+ "param": "clutter",
+ "worlds": 6,
+ "seeds": 1,
+ "rows": [
+  {
+   "n": 6,
+   "arrived": 5,
+   "rate": 0.8333333333333334,
+   "median_path_ratio": 0.4387,
+   "median_pose_error_m": 0.0372,
+   "median_map_iou": 0.693,
+   "failures": {
+    "collision_dynamic": 1
+   },
+   "value": 0.6
+  },
+  {
+   "n": 6,
+   "arrived": 5,
+   "rate": 0.8333333333333334,
+   "median_path_ratio": 1.0957,
+   "median_pose_error_m": 0.0402,
+   "median_map_iou": 0.8613,
+   "failures": {
+    "collision_dynamic": 1
+   },
+   "value": 1.0
+  },
+  {
+   "n": 6,
+   "arrived": 4,
+   "rate": 0.6666666666666666,
+   "median_path_ratio": 0.8171,
+   "median_pose_error_m": 0.0481,
+   "median_map_iou": 0.8125,
+   "failures": {
+    "collision_dynamic": 2
+   },
+   "value": 1.6
+  }
+ ]
+}

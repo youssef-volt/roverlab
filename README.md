@@ -98,6 +98,40 @@ Failure modes: timeout 2, collision_dynamic 1. Failing missions: 6w0, 10w0, 10w1
 Median over all runs: path 0.908x the shortest feasible path, map occupied IoU 0.872, final pose
 error 0.020 m, and 0.24 CPU-seconds per second of operation.
 
+## Degradation sweeps
+
+`tools/sweeps.py` varies one property at a time and holds the rest at the benchmark setting. Six
+worlds, one seed, 18 missions per sweep, so read a difference of one mission as noise.
+
+| lidar range noise | arrived | median pose error | median map IoU |
+| --- | --- | --- | --- |
+| 0.01 m | 5 of 6 | 0.011 m | 0.95 |
+| 0.02 m (benchmark) | 5 of 6 | 0.040 m | 0.86 |
+| 0.05 m | **2 of 6** | 0.063 m | 0.72 |
+
+| odometry scale error | arrived | median pose error | median map IoU |
+| --- | --- | --- | --- |
+| 1% | 4 of 6 | 0.029 m | 0.88 |
+| 3% (benchmark) | 5 of 6 | 0.040 m | 0.86 |
+| 8% | 5 of 6 | 0.037 m | 0.85 |
+
+| clutter multiplier | arrived | median pose error | median map IoU |
+| --- | --- | --- | --- |
+| 0.6x | 5 of 6 | 0.037 m | 0.69 |
+| 1.0x (benchmark) | 5 of 6 | 0.040 m | 0.86 |
+| 1.6x | 4 of 6 | 0.048 m | 0.81 |
+
+The lidar noise is the assumption this baseline leans on. Tripling the odometry error from 1% to 8%
+costs nothing measurable, because the matcher absorbs it: the pose error stays at 0.04 m and the map
+stays above 0.85 IoU. Tripling the range noise from 0.02 to 0.05 m takes the set from 5 of 6 to 2 of
+6, with three timeouts: the returns stop agreeing closely enough for the 0.12 m correspondence gate,
+the matcher refuses, and the pose falls back to dead reckoning. That is the same failure mode as the
+1.6 m window, reached from the other side, and it says the gate and the noise floor are coupled: the
+gate cannot be much tighter than a few times the range noise.
+
+`6w0` fails in every configuration of every sweep. It is the mover contact, and no amount of better
+odometry or cleaner returns fixes it.
+
 ## What this baseline can do
 
 - Cross a cluttered room to a goal it has never seen, planning on the map it built, arriving within
