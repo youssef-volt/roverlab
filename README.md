@@ -23,7 +23,7 @@ matplotlib, no pretrained anything, and every number below is produced by the co
 python3 -m roverlab world --world 1        # a world's start, goal and reference length
 python3 -m roverlab run --world 8 --seed 0 # one mission, full record as JSON
 python3 -m roverlab bench                  # the 24-mission set into results/bench_main.json
-python3 -m unittest discover -s tests      # 16 tests
+python3 -m unittest discover -s tests      # 19 tests
 ```
 
 A mission is 900 control steps at 10 Hz (90 simulated seconds). The set is 12 worlds (seeds 1 to 12)
@@ -134,29 +134,37 @@ odometry or cleaner returns fixes it.
 
 ## What this baseline can do
 
-- Cross a cluttered room to a goal it has never seen, planning on the map it built, arriving within
-  0.35 m. On the clean arrivals the path is 0.75 to 0.93x the reference and the map reaches an
-  occupied IoU of 0.59 to 0.74 with free-space agreement above 0.97.
+- Cross a cluttered room to a goal it has never seen, planning on the map it built, and arrive within
+  0.34 m. Across the 21 arrivals the path is 0.40 to 1.74x the reference (median 0.908x), the map
+  reaches an occupied IoU of 0.54 to 0.95 (median 0.87), and free-space agreement never falls below
+  0.97.
+- Keep the body out of walls: no static collision in any of the 24 missions, in any configuration of
+  the three degradation sweeps.
 - Leave a pocket. When every forward arc is refused the rover reverses out instead of turning on the
   spot; `5w0`, `5w1` and `9w0` used to spend 817 to 852 of 900 steps blocked and now arrive.
-- Hold a route. The plan is kept until the map invalidates it, instead of being thrown away on a
-  timer, and exploration goes to the next frontier rather than through unexplored space to the goal.
-- Keep the body out of walls: no static collision in any of the 24 missions.
-- Run at about 0.122 CPU-seconds per second of operation.
+- Hold a route, and explore to a frontier rather than through unexplored space toward the goal.
+- Find itself again after a loop: four loop closures across the set, each one gated hard enough that
+  a false closure has not survived it.
+- Track movers at close range well enough to steer around them: precision 0.99, recall 0.27, with the
+  gate on by default.
+- Run at a median of 0.24 CPU-seconds per second of operation, single-threaded, numpy only.
 
 ## What it cannot do, measured
 
-- **It runs out of time on the longest rooms.** 4 timeouts:
-  `11w1` drives 28.3 m for an 18.5 m reference, `10w1` 26.2 m for 20.1 m, `6w0` and `6w1` end 9 to
-  10 m short. The routes do not survive contact with the map and each detour costs steps that are
-  never recovered.
-- **It does not predict the moving obstacles.** 4
-  missions end in a dynamic contact. The veto reacts to where a mover is, not where it will be.
-- **Loop closure is now strict, and that means it almost never fires.** 1 closures
-  across 24 missions. That is deliberate: at the looser gate it fired 12 times in one 20 m
-  mission, believed false matches, and left the rover parked 0.65 m from the goal believing it had
-  arrived. A false closure is worse than no closure. The pose graph is implemented and unit-tested;
-  on this set it is idle, and the drift it would correct is instead carried by the scan matcher.
+- **Finish the two longest routes in the time budget.** `10w0` and `10w1` time out. Their state
+  estimate is fine (0.00 and 0.05 m); they drive 23.8 m and 27.9 m of a 20.1 m reference and end 6.1
+  and 3.8 m short. The cause is speed: the arc veto throttles the rover to 0.12 to 0.18 m/s against
+  a 0.8 m/s ceiling whenever a wall is near the arc it wants to drive.
+- **See a mover coming from across the room.** `6w0` ends in a dynamic contact at step 830. With 180
+  beams a 0.3 m mover at 6 m is two or three returns, so this is the sensor, not the classifier, and
+  the counters in the classifier section show it.
+- **Detour efficiently.** The worst arrival drives 1.74x the reference. Exploration is greedy per
+  frontier and the cost weights are fixed, so a frontier that looks cheap now can cost a detour
+  later.
+- **Correct drift with loop closure often.** Four closures across 24 missions. That is deliberate:
+  at a looser gate it fired 12 times in one 20 m mission, believed false matches, and left the rover
+  parked 0.65 m from the goal believing it had arrived. A false closure is worse than no closure, and
+  the drift it would correct is carried by the scan matcher instead.
 
 ## What changed, in the order it was measured
 
@@ -185,8 +193,8 @@ odometry or cleaner returns fixes it.
    keyframes instead of by every error the whole map has accumulated. It fixes the pose it was aimed
    at (`7w0`'s final error 0.82 to 0.09 m, one mission 825 to 255 steps) and it measures **19 of
    24**: a rover that knows where it is drives confidently into moving obstacles it cannot predict.
-   It is in the code behind `Config.slam_local_on_rotate`, off, and it goes on once the movers are
-   handled.
+   It is in the code behind `Config.slam_local_on_rotate`, off, and it stays off: at recall 0.27 it
+   still measures 19 of 24.
 
 Seven dead ends are kept in the history as negative results rather than deleted:
 
@@ -278,13 +286,38 @@ merges into the wall's cluster and is lost.
 - A mover that drives over a rover standing still counts as a dynamic collision. Movers spawn at
   least 2.5 m from the start so this is not measured at t = 0, but it is not excluded later.
 
-## Next
+## State
 
-1. Get the mover classifier from 0.21 precision to something a gate can use, measured with
-   `tools/eval_tracking.py`, before it steers anything.
-2. The three remaining timeouts (`6w0`, `6w1`, `10w0`) and the one dynamic contact (`7w0`).
-2. Stop the long detours: `11w1` and `10w1` drive 26 to 28 m for an 18 to 20 m reference. The next
-   lever is the cost the frontier target uses, which currently trades distance to the goal against
-   distance already driven with fixed weights.
-3. Figures generated from the committed code, and the degradation sweeps over clutter, range noise
-   and odometry drift that `bench.py` already supports.
+This is a finished baseline, not a working rover and not an abandoned one. It arrives on 21 of the
+24 benchmark missions, and it is frozen here: every further change I have tried on the same 24
+missions has moved the failure from one mission to another without reducing the count, and seven of
+those attempts are recorded above with their numbers.
+
+The three missions it fails, and why:
+
+- **10w0 and 10w1 (timeout).** Both have a clean state estimate at the end, 0.00 and 0.05 m, so they
+  are not lost rovers. They explore the wrong part of the room and run out of budget: 10w0 drives
+  23.8 m of a 20.1 m reference and ends 6.1 m short, 10w1 drives 27.9 m and ends 3.8 m short.
+
+  The measured cause is speed, not planning. The rover crawls at 0.12 to 0.18 m/s against a 0.8 m/s
+  ceiling because at full speed its own arc check sees the wall it is driving past and cuts the
+  speed, and a slower arc is a shorter one that fits. A change that cuts the steering rate before
+  the speed removes both timeouts and adds three mover contacts, so it is in the negative results
+  rather than the code.
+- **6w0 (dynamic contact, at step 830).** The mover is one the classifier never tracked. With 180
+  beams, a 0.3 m mover at 6 m covers two or three beams, so this is the sensor's angular resolution
+  and not a tuning problem. Recall is 0.27 and bounded from above by the beam count; I measured that
+  rather than assumed it, and the counters are in the classifier section.
+
+What would move it, in order of how much I would expect from each:
+
+1. A denser lidar, or a second sensor. This is the only change that addresses 6w0 and the mover
+   contacts behind the speed trade above. It is a change to the world model, not to the controller.
+2. A speed law that does not depend on a point-sampled arc veto, so the rover can drive at a
+   reasonable speed past a wall it is not going to hit. That is the two timeouts, and it is the only
+   remaining failure that is mine rather than the sensor's.
+
+Everything else here is measured and regenerable from the tree: the benchmark
+(`results/bench_main.json`), the three degradation sweeps, the classifier evaluation, and the four
+figures. `python3 -m unittest discover -s tests` runs the 19 tests, and the committed tree runs both
+from a clean extraction.
