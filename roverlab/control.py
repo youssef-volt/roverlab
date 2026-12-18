@@ -19,7 +19,7 @@ from . import (gridops, lidar as lidar_mod, odometry as odo_mod, plan,
 DT = 0.1
 MAX_STEPS = 900
 ARRIVE_M = 0.35
-REPLAN_EVERY = 20
+REPLAN_EVERY = 30
 BLOCKED_REPLAN = 7
 MAP_CLEAR_REFRESH = 10
 
@@ -143,6 +143,7 @@ def run_mission(cfg):
     path_is_goal = False
     escape_path = None
     escape_left = 0
+    escape_cooldown = 0
     blocked = 0
     recovery = 0
     map_clear = None
@@ -190,21 +191,27 @@ def run_mission(cfg):
                 cnt["replans_after_block"] += 1
             blocked = 0
 
-        hist.append((step, dist_goal))
+        # Stuck means the body has not gone anywhere, whatever it was trying to do. Measuring
+        # progress toward the goal only catches a stall on a known route, which is exactly the case
+        # a pocket is not: there the rover has no route, is exploring, and burns the budget in a
+        # 0.3 m circle. Net displacement over the window catches both, and it cannot be fooled by a
+        # target that moves.
+        hist.append((step, pose_est[0], pose_est[1]))
         while hist and step - hist[0][0] > cfg.stuck_window:
             hist.popleft()
-        # Only a run with a goal route can be "stuck": while exploring a frontier the distance to
-        # the goal is allowed to grow, and treating that as a stall made the rover abandon good
-        # exploration and oscillate between escape targets.
-        if (cfg.use_escape and escape_left == 0 and path_is_goal
-                and len(hist) > cfg.stuck_window // 2 and dist_goal > ARRIVE_M + 0.3):
-            if hist[0][1] - dist_goal < cfg.stuck_progress_m:
+        if (cfg.use_escape and escape_left == 0 and escape_cooldown == 0
+                and len(hist) > cfg.stuck_window // 2 and dist_goal > 2.0):
+            moved = math.hypot(pose_est[0] - hist[0][1], pose_est[1] - hist[0][2])
+            if moved < cfg.stuck_progress_m:
                 esc = _escape_path(front, pose_est, world, cfg.robot_radius_m)
                 if esc is not None:
                     escape_path, escape_left = esc, cfg.escape_steps
+                    escape_cooldown = 2 * cfg.escape_steps
                     cnt["escapes"] += 1
                     hist.clear()
 
+        if escape_cooldown > 0:
+            escape_cooldown -= 1
         if escape_left > 0:
             escape_left -= 1
             cnt["escape_steps"] += 1
