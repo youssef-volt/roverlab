@@ -25,7 +25,11 @@ LOOP_MAX_RMS_M = 0.035
 LOOP_MIN_INLIERS = 0.75
 LOOP_MAX_CORRECTION_M = 0.35
 ICP_ITERS = 12
-ICP_GATE_M = 0.35
+#: A correspondence further than this from its scan point is not a correspondence. At 0.35 m the
+#: matcher pulled poses towards structure across the room: 11w1 drifted 0.99 m over 18 m and parked
+#: 1.2 m from the goal believing it had arrived, and 10w1 wandered. At 0.12 m both arrive and the
+#: final pose error drops to 0.06 and 0.04 m.
+ICP_GATE_M = 0.12
 ICP_MAX_STEP_M = 0.60
 
 

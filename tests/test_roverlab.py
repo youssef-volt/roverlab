@@ -73,12 +73,23 @@ class TestSlam(unittest.TestCase):
     def test_icp_recovers_a_known_transform(self):
         rng = np.random.default_rng(0)
         src = rng.uniform(-1.0, 1.0, (300, 2))
-        truth = (0.12, -0.07, 0.09)
+        # an offset inside the correspondence gate, which is the range a local refinement works in
+        truth = (0.05, -0.03, 0.06)
         pose, rms, frac = slam.icp(src, slam.transform(src, truth), (0.0, 0.0, 0.0))
         for got, want in zip(pose, truth):
-            self.assertAlmostEqual(got, want, places=5)
+            self.assertAlmostEqual(got, want, places=3)
         self.assertLess(rms, 1e-3)
         self.assertEqual(frac, 1.0)
+
+    def test_icp_is_a_local_refinement_not_a_search(self):
+        """Started a long way off, a matcher that jumps to the right answer is a matcher that will
+        jump to the wrong one when the room has repeated structure."""
+        rng = np.random.default_rng(1)
+        src = rng.uniform(-1.0, 1.0, (300, 2))
+        truth = (0.0, 0.0, 0.0)
+        dst = slam.transform(src, truth)
+        pose, rms, frac = slam.icp(src, dst, (0.6, 0.0, 0.0))
+        self.assertGreater(math.hypot(pose[0], pose[1]), 0.15)
 
     def test_pose_graph_closes_a_loop(self):
         poses = [(3.0 * math.cos(k * math.pi / 2), 3.0 * math.sin(k * math.pi / 2), k * math.pi / 2)

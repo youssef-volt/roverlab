@@ -44,6 +44,9 @@ class Config:
     stuck_window: int = 60
     stuck_progress_m: float = 0.15
     stuck_blocked_steps: int = 45
+    #: do not abandon the goal inside this radius: the last metres are slow on purpose, and an
+    #: escape there costs the approach it was making (7 escapes and 520 of 900 steps in one mission)
+    escape_min_dist_m: float = 3.0
     escape_steps: int = 80
     use_escape: bool = True
     #: run the mover classifier and record it, without letting it steer anything
@@ -238,7 +241,7 @@ def run_mission(cfg):
         # no route to the goal by definition, so the first rule never fired there: 852 of 900 steps
         # blocked in one mission of the first benchmark.
         stuck = False
-        if len(hist) > cfg.stuck_window // 2 and dist_goal > ARRIVE_M + 0.3:
+        if len(hist) > cfg.stuck_window // 2 and dist_goal > cfg.escape_min_dist_m:
             if path_is_goal and hist[0][1] - dist_goal < cfg.stuck_progress_m:
                 stuck = True
             if sum(blocked_recent) >= cfg.stuck_blocked_steps:
