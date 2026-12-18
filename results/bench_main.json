@@ -27,13 +27,13 @@
   },
   "loop_closures": 4,
   "cpu_per_op_s": {
-   "median": 0.249
+   "median": 0.24
   },
   "worlds": 12,
   "world_start": 1,
   "seeds_per_world": 2,
   "max_steps": 900,
-  "code_version": "f15426df129d",
+  "code_version": "ac03dbec8ade",
   "no_slam": false
  },
  "runs": [
@@ -73,8 +73,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 8.26,
-   "cpu_per_op_s": 0.293
+   "cpu_s": 8.94,
+   "cpu_per_op_s": 0.3171
   },
   {
    "world": 1,
@@ -112,8 +112,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 5.03,
-   "cpu_per_op_s": 0.2763
+   "cpu_s": 5.15,
+   "cpu_per_op_s": 0.2831
   },
   {
    "world": 2,
@@ -151,8 +151,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.54,
-   "cpu_per_op_s": 0.2057
+   "cpu_s": 1.57,
+   "cpu_per_op_s": 0.2087
   },
   {
    "world": 2,
@@ -190,8 +190,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.37,
-   "cpu_per_op_s": 0.1821
+   "cpu_s": 1.41,
+   "cpu_per_op_s": 0.1876
   },
   {
    "world": 3,
@@ -229,8 +229,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.71,
-   "cpu_per_op_s": 0.2194
+   "cpu_s": 1.7,
+   "cpu_per_op_s": 0.2181
   },
   {
    "world": 3,
@@ -268,8 +268,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.77,
-   "cpu_per_op_s": 0.2295
+   "cpu_s": 1.7,
+   "cpu_per_op_s": 0.2211
   },
   {
    "world": 4,
@@ -307,8 +307,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 5.02,
-   "cpu_per_op_s": 0.263
+   "cpu_s": 4.9,
+   "cpu_per_op_s": 0.2567
   },
   {
    "world": 4,
@@ -346,8 +346,8 @@
     "escape_steps": 0,
     "replans_after_block": 1
    },
-   "cpu_s": 7.52,
-   "cpu_per_op_s": 0.2474
+   "cpu_s": 7.4,
+   "cpu_per_op_s": 0.2433
   },
   {
    "world": 5,
@@ -385,8 +385,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 13.09,
-   "cpu_per_op_s": 0.2272
+   "cpu_s": 13.76,
+   "cpu_per_op_s": 0.2388
   },
   {
    "world": 5,
@@ -424,47 +424,47 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 6.81,
-   "cpu_per_op_s": 0.1774
+   "cpu_s": 6.78,
+   "cpu_per_op_s": 0.1766
   },
   {
    "world": 6,
    "seed": 0,
    "success": false,
    "failure": "collision_dynamic",
-   "steps": 770,
-   "time_s": 77.0,
-   "path_m": 18.115,
+   "steps": 830,
+   "time_s": 83.0,
+   "path_m": 19.167,
    "reference_m": 16.534,
-   "path_ratio": 1.0957,
-   "final_dist_m": 11.529,
-   "pose_error_m": 0.0558,
-   "heading_error_rad": 0.0214,
+   "path_ratio": 1.1593,
+   "final_dist_m": 11.904,
+   "pose_error_m": 0.0695,
+   "heading_error_rad": 0.0073,
    "loop_closures": 2,
    "match_failures": 0,
    "rebuilds": 2,
    "map": {
-    "occupied_precision": 0.7911,
-    "occupied_recall": 0.7304,
-    "occupied_iou": 0.6123,
-    "free_agreement": 0.9745,
-    "seen_fraction": 0.344
+    "occupied_precision": 0.7736,
+    "occupied_recall": 0.7069,
+    "occupied_iou": 0.5857,
+    "free_agreement": 0.973,
+    "seen_fraction": 0.3511
    },
    "counters": {
-    "plans": 76,
+    "plans": 84,
     "plans_to_goal": 0,
     "plans_optimistic": 0,
-    "plans_to_frontier": 76,
+    "plans_to_frontier": 84,
     "plans_failed": 0,
-    "steps_blocked": 43,
+    "steps_blocked": 42,
     "steps_recovery": 5,
     "turns_in_place": 5,
     "escapes": 0,
     "escape_steps": 0,
     "replans_after_block": 1
    },
-   "cpu_s": 19.94,
-   "cpu_per_op_s": 0.259
+   "cpu_s": 21.99,
+   "cpu_per_op_s": 0.265
   },
   {
    "world": 6,
@@ -502,8 +502,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 22.92,
-   "cpu_per_op_s": 0.2726
+   "cpu_s": 22.71,
+   "cpu_per_op_s": 0.2701
   },
   {
    "world": 7,
@@ -541,8 +541,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 4.75,
-   "cpu_per_op_s": 0.2512
+   "cpu_s": 4.58,
+   "cpu_per_op_s": 0.2422
   },
   {
    "world": 7,
@@ -580,8 +580,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 2.86,
-   "cpu_per_op_s": 0.2214
+   "cpu_s": 2.78,
+   "cpu_per_op_s": 0.2158
   },
   {
    "world": 8,
@@ -619,8 +619,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.7,
-   "cpu_per_op_s": 0.1958
+   "cpu_s": 1.65,
+   "cpu_per_op_s": 0.1895
   },
   {
    "world": 8,
@@ -658,8 +658,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 1.66,
-   "cpu_per_op_s": 0.1881
+   "cpu_s": 1.6,
+   "cpu_per_op_s": 0.1814
   },
   {
    "world": 9,
@@ -697,8 +697,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 5.38,
-   "cpu_per_op_s": 0.2528
+   "cpu_s": 5.06,
+   "cpu_per_op_s": 0.2378
   },
   {
    "world": 9,
@@ -736,8 +736,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 6.92,
-   "cpu_per_op_s": 0.265
+   "cpu_s": 6.68,
+   "cpu_per_op_s": 0.2558
   },
   {
    "world": 10,
@@ -775,8 +775,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 30.92,
-   "cpu_per_op_s": 0.3436
+   "cpu_s": 30.99,
+   "cpu_per_op_s": 0.3443
   },
   {
    "world": 10,
@@ -814,8 +814,8 @@
     "escape_steps": 0,
     "replans_after_block": 3
    },
-   "cpu_s": 36.96,
-   "cpu_per_op_s": 0.4107
+   "cpu_s": 37.74,
+   "cpu_per_op_s": 0.4193
   },
   {
    "world": 11,
@@ -853,8 +853,8 @@
     "escape_steps": 0,
     "replans_after_block": 1
    },
-   "cpu_s": 3.58,
-   "cpu_per_op_s": 0.2011
+   "cpu_s": 3.55,
+   "cpu_per_op_s": 0.1996
   },
   {
    "world": 11,
@@ -892,8 +892,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 3.97,
-   "cpu_per_op_s": 0.2207
+   "cpu_s": 4.08,
+   "cpu_per_op_s": 0.2266
   },
   {
    "world": 12,
@@ -931,8 +931,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 10.71,
-   "cpu_per_op_s": 0.3265
+   "cpu_s": 11.19,
+   "cpu_per_op_s": 0.3412
   },
   {
    "world": 12,
@@ -970,8 +970,8 @@
     "escape_steps": 0,
     "replans_after_block": 0
    },
-   "cpu_s": 12.5,
-   "cpu_per_op_s": 0.3071
+   "cpu_s": 12.99,
+   "cpu_per_op_s": 0.3192
   }
  ]
 }

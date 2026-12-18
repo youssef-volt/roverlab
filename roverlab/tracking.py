@@ -25,6 +25,8 @@ MIN_POINTS = 4
 #: a cluster spanning more than this angle of the view is structure, not a mover: a 0.35 m disc at
 #: 2 m covers 0.35 rad, a wall covers most of the field of view
 MAX_VIEW_RAD = 0.55
+#: rejection counters, for the diagnostic that asks where recall is lost instead of guessing
+REJECT = {"few": 0, "span": 0, "radius": 0, "age": 0, "speed": 0, "travel": 0, "straight": 0}
 #: a cluster longer than this in either direction is a wall fragment, not a mover
 MAX_CLUSTER_M = 2.00
 #: a cluster this close to an existing track continues it
@@ -32,9 +34,9 @@ ASSOC_M = 0.55
 #: nothing in these worlds moves faster than this
 MAX_SPEED_MPS = 0.80
 #: steps a cluster must survive before it is a candidate
-MIN_AGE = 6
+MIN_AGE = 4
 #: steps a track may go unseen before it is dropped
-MAX_MISSED = 2
+MAX_MISSED = 6
 #: minimum speed, and minimum distance travelled from where the track was born
 MIN_SPEED_MPS = 0.12
 MIN_TRAVEL_M = 0.30
@@ -110,15 +112,18 @@ class Tracker:
         for group in groups.values():
             arr = np.array(group)
             if len(arr) < MIN_POINTS:
+                REJECT["few"] += 1
                 continue
             if pose is not None:
                 ang = np.arctan2(arr[:, 1] - pose[1], arr[:, 0] - pose[0])
                 rel = np.angle(np.exp(1j * (ang - pose[2])))
                 if float(rel.max() - rel.min()) > MAX_VIEW_RAD:
+                    REJECT["span"] += 1
                     continue
             fit = circle_fit(arr)
             if fit is not None:
                 if not (MIN_RADIUS_M <= fit[2] <= MAX_RADIUS_M):
+                    REJECT["radius"] += 1
                     continue
                 out.append(fit)
             else:
@@ -160,9 +165,22 @@ class Tracker:
         return self.confirmed()
 
     def confirmed(self):
-        return [t for t in self.tracks
-                if t.age >= MIN_AGE and t.speed() > MIN_SPEED_MPS
-                and t.travel() > MIN_TRAVEL_M and t.straightness() > MIN_STRAIGHTNESS]
+        out = []
+        for t in self.tracks:
+            if t.age < MIN_AGE:
+                REJECT["age"] += 1
+                continue
+            if t.speed() <= MIN_SPEED_MPS:
+                REJECT["speed"] += 1
+                continue
+            if t.travel() <= MIN_TRAVEL_M:
+                REJECT["travel"] += 1
+                continue
+            if t.straightness() <= MIN_STRAIGHTNESS:
+                REJECT["straight"] += 1
+                continue
+            out.append(t)
+        return out
 
     def summary(self):
         return [{"x": round(t.x, 2), "y": round(t.y, 2), "r": round(t.r, 2),

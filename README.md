@@ -243,12 +243,20 @@ fraction of movers the lidar has returns on that carry a track. 4 worlds x 500 s
 | circle fit, no structural test | 0.19 | 0.21 | 0.14 to 0.35 m |
 | plus an angular-span test | 0.45 | 0.25 | 0.09 to 0.30 m |
 | plus radius, point-count and age gates, single-linkage clusters | **1.00** | 0.22 | 0.08 to 0.17 m |
+| plus a longer memory for an occluded track (6 missed steps) and a shorter age gate (4) | **0.99** | 0.27 | 0.08 to 0.17 m |
 
 The test that mattered was structural, not kinematic: a mover is a small disc, so it covers a small
 angle of the view, while a wall covers a lot of it. Velocity, travel and a wall-evidence filter all
 failed to separate them (the first three rows), because a wall's returns enter the cluster set as
-soon as the rover sees a part of it the map has not drawn yet. Precision of 1.00 with recall of 0.22
-means the rover never mistakes a wall for a mover, and misses three movers in four.
+soon as the rover sees a part of it the map has not drawn yet. Precision of 0.99 with recall of 0.27
+means the rover almost never mistakes a wall for a mover, and misses three movers in four.
+
+Recall is not limited by the gates, and the counters say so: over four worlds the first gate rejects
+2359 clusters for having fewer than four returns, and loosening the point minimum to three moves
+recall from 0.23 to 0.24 while precision falls to 0.99. That is the sensor, not the classifier: with
+180 beams over 270 degrees, a 0.3 m mover at 6 m covers two or three beams, and no amount of gating
+recovers a shape from that. This classifier tracks movers at close range, which is where avoiding
+them matters, and it will not track them across the room.
 
 That precision is what makes the gate safe to turn on: `Config.use_mover_gate` is on by default, and
 a confirmed track's own returns stop counting as walls while the arc veto has to stay clear of where
