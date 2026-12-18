@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from roverlab import control, gridops, lidar as lidar_mod, mapping, odometry as odo_mod, plan
-from roverlab import slam, world as world_mod
+from roverlab import slam, tracking, world as world_mod
 
 
 class TestWorld(unittest.TestCase):
@@ -139,6 +139,30 @@ class TestMapping(unittest.TestCase):
         self.assertTrue(band.any())
         self.assertLess(abs(np.nonzero(band)[1].min() * w.cell_m - 0.1), 0.11)
         self.assertGreater(m.agreement(w.grid)["occupied_recall"], 0.5)
+
+
+class TestTracking(unittest.TestCase):
+    def test_a_jittering_wall_is_not_a_mover_and_a_walking_cluster_is(self):
+        """The lesson from the failed gate: velocity alone confirms every wall in the room."""
+        rng = np.random.default_rng(0)
+        tracker = tracking.Tracker()
+        wall = np.stack([np.linspace(2.0, 2.6, 12), np.full(12, 3.0)], axis=1)
+        confirmed = []
+        for k in range(8):
+            jitter = wall + rng.normal(0.0, 0.01, wall.shape)
+            mover = np.array([[5.0 + 0.06 * k, 5.0]])   # 0.6 m/s, inside the physical cap
+            pts = np.vstack([jitter, mover])
+            confirmed = tracker.update(pts, np.zeros(len(pts), dtype=bool), 0.1)
+        self.assertTrue(any(abs(t.x - (5.0 + 0.06 * 7)) < 0.35 and abs(t.y - 5.0) < 0.2
+                            for t in confirmed), "the walking cluster was not confirmed")
+        self.assertFalse(any(abs(t.y - 3.0) < 0.2 for t in confirmed),
+                         "the wall was confirmed as a mover")
+
+    def test_nothing_is_confirmed_from_a_single_scan(self):
+        tracker = tracking.Tracker()
+        pts = np.array([[1.0, 1.0], [1.05, 1.02], [1.1, 0.98]])
+        confirmed = tracker.update(pts, np.zeros(len(pts), dtype=bool), 0.1)
+        self.assertEqual(confirmed, [])
 
 
 class TestMission(unittest.TestCase):

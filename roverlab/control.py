@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import (gridops, lidar as lidar_mod, odometry as odo_mod, plan,
-               slam as slam_mod, world as world_mod)
+               slam as slam_mod, tracking as tracking_mod, world as world_mod)
 
 DT = 0.1
 MAX_STEPS = 900
@@ -46,6 +46,8 @@ class Config:
     stuck_blocked_steps: int = 45
     escape_steps: int = 80
     use_escape: bool = True
+    #: run the mover classifier and record it, without letting it steer anything
+    track: bool = False
     debug: bool = False
 
 
@@ -74,6 +76,8 @@ class Result:
     cpu_per_op_s: float = float("nan")
     trace: list = field(default_factory=list)
     decisions: list = field(default_factory=list)
+    #: per-step mover-classifier output against the ground truth, when Config.track is set
+    track_log: list = field(default_factory=list)
 
 
 def _turn_sign(pose, carrot):
@@ -128,6 +132,7 @@ def run_mission(cfg):
     odo = odo_mod.Odometry(seed=cfg.seed + 7, scale_error=cfg.odo_scale_error,
                            slip_sigma_radps=cfg.odo_slip_radps)
     local = plan.LocalPlanner(v_max=cfg.v_max, robot_radius_m=cfg.robot_radius_m, dt=DT)
+    tracker = tracking_mod.Tracker() if cfg.track else None
 
     pose_true = world.start
     ranges, valid = ld.scan(world, pose_true, world.movers)
@@ -269,6 +274,24 @@ def run_mission(cfg):
         carrot = (plan.carrot_on_path(active, cell, pose_est, 1.1, map_clear,
                                       cfg.robot_radius_m - 0.02) if active else None)
         scan_pts = ld.points(ranges, valid, pose_est)
+        if tracker is not None and len(scan_pts):
+            # A return is explained by the map if it lands within a hand's width of a mapped
+            # obstacle. Testing the cell it lands in is not enough: the map marks the wall, and a
+            # beam that stopped in the cell in front of it is the same wall.
+            ii = np.clip((scan_pts[:, 1] / cell).astype(np.int32), 0, map_clear.shape[0] - 1)
+            jj = np.clip((scan_pts[:, 0] / cell).astype(np.int32), 0, map_clear.shape[1] - 1)
+            static_mask = map_clear[ii, jj] < 0.12
+            confirmed = tracker.update(scan_pts, static_mask, DT)
+            movers = []
+            for m in world.movers:
+                near = int((np.hypot(scan_pts[:, 0] - m.x, scan_pts[:, 1] - m.y)
+                            < m.r + 0.12).sum())
+                movers.append([round(m.x, 3), round(m.y, 3), round(m.r, 3), near])
+            res.track_log.append({
+                "step": step, "pose": [round(float(v), 3) for v in pose_true],
+                "tracks": [[round(t.x, 3), round(t.y, 3), round(t.r, 3),
+                            round(t.vx, 3), round(t.vy, 3)] for t in confirmed],
+                "movers": movers})
         if carrot is None:
             v, w_cmd, blocked_flag, clear = 0.0, 0.0, True, 0.0
         else:

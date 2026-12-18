@@ -129,9 +129,25 @@ Three dead ends are kept in the history as negative results rather than deleted:
   set. It did not work: a cluster of wall returns jitters by a few centimetres between scans, which
   is 0.3 m/s of implied velocity, so walls were confirmed as movers, their returns left the static
   gate, and a mission that used to arrive gained a *static* collision. `11w0`, which now arrives,
-  timed out on that build. Reverted. Mover prediction needs a classifier that can tell a moving
-  cluster from a jittering wall before it can be trusted, and that is the next thing to build, not
-  the gate that consumes it.
+  timed out on that build. Reverted.
+
+The classifier is now measured on its own, before anything consumes it, which is the step that was
+missing. `tools/eval_tracking.py` runs real missions with `Config.track`, records every confirmed
+track against the ground truth of the world, and scores it: precision is the fraction of confirmed
+track-steps that land within 0.45 m of a real mover, recall is the fraction of movers the lidar
+actually has returns on that carry a track. Over 4 worlds and 500 steps each:
+
+| metric | value |
+| --- | --- |
+| precision | 0.21 |
+| recall | 0.28 |
+| track-steps | 1312 |
+| centroid error on matched tracks | 0.32 to 0.41 m |
+
+That is the number that explains the failed gate: four out of five confirmed tracks are not movers,
+and a gate that believes them removes the rover's protection from real walls. The centroid error is
+the second problem: only the visible arc of a disc returns, so the cluster centre sits about a third
+of a metre off the thing it is tracking.
 
 ## Limits of the benchmark itself
 
@@ -146,9 +162,11 @@ Three dead ends are kept in the history as negative results rather than deleted:
 
 ## Next
 
-1. Tell a moving cluster from a jittering wall, then predict the movers over the arc horizon. The
-   gate alone is not the problem and a gate fed by a bad classifier is worse than no gate: 4 of the
-   8 remaining failures are dynamic contacts.
+1. Get the mover classifier from 0.21 precision to something a gate can use, measured with
+   `tools/eval_tracking.py`: the map should explain a wall the moment it is seen, and a track should
+   carry its own extent so the centre is not biased by the visible arc. Only then wire it into the
+   arc veto. 4 of the 8 remaining failures are dynamic contacts, and a gate fed by a bad classifier
+   is worse than no gate.
 2. Stop the long detours: `11w1` and `10w1` drive 26 to 28 m for an 18 to 20 m reference. The next
    lever is the cost the frontier target uses, which currently trades distance to the goal against
    distance already driven with fixed weights.
