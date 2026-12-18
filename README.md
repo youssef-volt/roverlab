@@ -119,6 +119,13 @@ error at the end of a mission 0.061 m over all runs, and 0.115 CPU-seconds per s
    so the pose drifted, the map drifted with it, and the planner made decisions on a map that was
    wrong. Median final pose error over the whole set is now 0.061 m.
 
+8. Local-map matching while the rover turns on the spot, so the pose is held by the last few
+   keyframes instead of by every error the whole map has accumulated. It fixes the pose it was aimed
+   at (`7w0`'s final error 0.82 to 0.09 m, one mission 825 to 255 steps) and it measures **19 of
+   24**: a rover that knows where it is drives confidently into moving obstacles it cannot predict.
+   It is in the code behind `Config.slam_local_on_rotate`, off, and it goes on once the movers are
+   handled.
+
 Three dead ends are kept in the history as negative results rather than deleted:
 
 - a stopping-distance veto horizon with displacement-based escape: 4 of 24, nine dynamic contacts;
