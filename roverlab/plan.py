@@ -165,22 +165,12 @@ class LocalPlanner:
         self.align_rad = 0.6
         self.w_samples = (-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9)
 
-    def horizon_s(self, v):
-        """How far ahead to check a command: the distance it takes to stop, plus a reaction step.
-
-        Not a fixed lookahead. A rover at 0.8 m/s that can brake at 2 m/s^2 needs 0.16 m plus one
-        control step to be sure it can stop; checking a fixed 0.6 s of travel demanded 0.48 m of
-        clearance and refused every arc above a crawl anywhere near clutter, which is how the first
-        benchmark ended up with missions averaging 0.2 m/s.
-        """
-        return max(0.15, abs(v) / 4.0 + 0.2)
-
     def arc_ok(self, pose, v, w, scan_pts, map_clear, cell_m, horizon=None):
         """Does the body stay clear along this arc for `horizon` seconds?"""
         n = map_clear.shape[0]
         need_map = self.robot_radius_m - POSE_ERROR_M
         need_scan = self.robot_radius_m + 0.01
-        horizon = self.horizon_s(v) if horizon is None else horizon
+        horizon = self.commit_s if horizon is None else horizon
         samples = max(3, int(round(horizon / 0.15)))
         clear = float("inf")
         t = horizon / samples
@@ -233,9 +223,9 @@ class LocalPlanner:
                 break
         if best is not None:
             return best[1], best[2], False, best[3]
-        # Backing out is the move that actually leaves a pocket. A rover in a slot with 0.3 m of
-        # room ahead has nowhere to go forward, and turning on the spot for the rest of the mission
-        # is what "blocked" looked like in the first benchmark: 852 of 900 steps in one world.
+        # Backing out is the move that leaves a pocket. A rover in a slot with 0.3 m of room ahead
+        # has nowhere to go forward, and turning on the spot for the rest of the mission is what
+        # "blocked" looked like before this: 852 of 900 steps in one world.
         back = None
         for v in (-0.15, -0.25):
             for w in (-0.6, -0.3, 0.0, 0.3, 0.6):
