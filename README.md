@@ -135,19 +135,25 @@ The classifier is now measured on its own, before anything consumes it, which is
 missing. `tools/eval_tracking.py` runs real missions with `Config.track`, records every confirmed
 track against the ground truth of the world, and scores it: precision is the fraction of confirmed
 track-steps that land within 0.45 m of a real mover, recall is the fraction of movers the lidar
-actually has returns on that carry a track. Over 4 worlds and 500 steps each:
+actually has returns on that carry a track. Four configurations, 4 worlds x 500 steps each:
 
-| metric | value |
-| --- | --- |
-| precision | 0.21 |
-| recall | 0.28 |
-| track-steps | 1312 |
-| centroid error on matched tracks | 0.32 to 0.41 m |
+| centre estimate | wall evidence filter | precision | recall | centroid error |
+| --- | --- | --- | --- | --- |
+| cluster mean | no | 0.21 | 0.28 | 0.32 to 0.41 m |
+| circle fit | no | 0.19 | 0.21 | 0.14 to 0.35 m |
+| cluster mean | yes | 0.22 | 0.11 | 0.28 to 0.38 m |
+| circle fit | yes | 0.22 | 0.11 | 0.28 to 0.38 m |
 
-That is the number that explains the failed gate: four out of five confirmed tracks are not movers,
-and a gate that believes them removes the rover's protection from real walls. The centroid error is
-the second problem: only the visible arc of a disc returns, so the cluster centre sits about a third
-of a metre off the thing it is tracking.
+Reading it plainly: four out of five confirmed tracks are not movers, and no configuration fixes
+that. Fitting a circle to the visible arc does cut the centroid error from about 0.37 m to 0.24 m,
+which is what a prediction needs, so the circle fit is kept. The wall-evidence filter (a return is
+static if the rover saw something in that spot a second ago) buys 0.01 of precision and costs 0.17
+of recall, because pose error moves wall returns as much as a slow mover moves, so it is in the code
+and off by default.
+
+That is why the gate version made the rover worse: the gate believed four tracks in five, and
+dropping a wall out of the static gate removes the protection the rover had. A classifier at 0.2
+precision cannot be wired into a safety gate, whatever it does for the moving obstacles.
 
 ## Limits of the benchmark itself
 

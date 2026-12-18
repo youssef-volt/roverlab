@@ -98,9 +98,13 @@ class Tracker:
             h = float(arr[:, 1].max() - arr[:, 1].min())
             if max(w, h) > MAX_CLUSTER_M:
                 continue
-            cx, cy = float(arr[:, 0].mean()), float(arr[:, 1].mean())
-            r = float(np.hypot(arr[:, 0] - cx, arr[:, 1] - cy).max()) + CLUSTER_M * 0.5
-            out.append((cx, cy, min(max(r, 0.12), 0.60)))
+            fit = circle_fit(arr)
+            if fit is not None:
+                out.append(fit)
+            else:
+                cx, cy = float(arr[:, 0].mean()), float(arr[:, 1].mean())
+                r = float(np.hypot(arr[:, 0] - cx, arr[:, 1] - cy).max()) + CLUSTER_M * 0.5
+                out.append((cx, cy, min(max(r, 0.12), 0.60)))
         return out
 
     def update(self, points, static_mask, dt):
@@ -141,3 +145,79 @@ class Tracker:
     def summary(self):
         return [{"x": round(t.x, 2), "y": round(t.y, 2), "r": round(t.r, 2),
                  "v": round(t.speed(), 2)} for t in self.confirmed()]
+
+
+def circle_fit(pts):
+    """Least-squares circle through a cluster of returns: (cx, cy, r) or None.
+
+    The mean of the returns is not the centre of the thing: a disc seen from one side returns only
+    its visible arc, so the mean sits on that arc, about a third of a metre off the true centre.
+    Fitting a circle recovers the centre from the arc, which is what a prediction needs.
+    """
+    if len(pts) < 5:
+        return None
+    x, y = pts[:, 0], pts[:, 1]
+    A = np.stack([x, y, np.ones_like(x)], axis=1)
+    b = x * x + y * y
+    try:
+        sol, *_ = np.linalg.lstsq(A, b, rcond=None)
+    except np.linalg.LinAlgError:
+        return None
+    cx, cy = sol[0] / 2.0, sol[1] / 2.0
+    r2 = sol[2] + cx * cx + cy * cy
+    if r2 <= 0:
+        return None
+    r = math.sqrt(r2)
+    if not (0.08 <= r <= 0.60):
+        return None
+    resid = float(np.abs(np.hypot(x - cx, y - cy) - r).mean())
+    if resid > 0.06:
+        return None
+    return (float(cx), float(cy), float(r))
+
+
+class StaticEvidence:
+    """World points from scans at least `min_age` steps old, so a wall can be recognised as a wall.
+
+    A mover at 0.35 m/s travels 3 cm in one control step, which is the range noise: two consecutive
+    scans cannot tell it from a wall. After a second it has moved 35 cm and the wall has not, so a
+    return that lands on something this rover saw a second ago, and that has not moved since, is a
+    wall.
+    """
+
+    def __init__(self, min_age_steps=10, keep_steps=40, cell_m=0.08):
+        self.min_age = int(min_age_steps)
+        self.keep = int(keep_steps)
+        self.cell_m = float(cell_m)
+        self.points = []
+        self.steps = []
+
+    def add(self, pts, step):
+        if len(pts):
+            self.points.append(np.asarray(pts))
+            self.steps.append(step)
+        while self.steps and step - self.steps[0] > self.keep:
+            self.points.pop(0)
+            self.steps.pop(0)
+
+    def is_static(self, pts, step):
+        """Mask of returns that land on something seen at least `min_age` steps ago."""
+        if len(pts) == 0:
+            return np.zeros(0, dtype=bool)
+        old = [p for p, s in zip(self.points, self.steps) if step - s >= self.min_age]
+        if not old:
+            return np.zeros(len(pts), dtype=bool)
+        keys = set()
+        for p in np.vstack(old):
+            keys.add((int(p[0] / self.cell_m), int(p[1] / self.cell_m)))
+        out = np.zeros(len(pts), dtype=bool)
+        for i, p in enumerate(pts):
+            kx, ky = int(p[0] / self.cell_m), int(p[1] / self.cell_m)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    if (kx + dx, ky + dy) in keys:
+                        out[i] = True
+                        break
+                if out[i]:
+                    break
+        return out

@@ -48,6 +48,9 @@ class Config:
     use_escape: bool = True
     #: run the mover classifier and record it, without letting it steer anything
     track: bool = False
+    #: also classify a return as static if the rover saw something there a second ago. Measured
+    #: worse than leaving it out (recall 0.28 -> 0.11 for 0.01 of precision), so it is off.
+    track_evidence: bool = False
     debug: bool = False
 
 
@@ -133,6 +136,8 @@ def run_mission(cfg):
                            slip_sigma_radps=cfg.odo_slip_radps)
     local = plan.LocalPlanner(v_max=cfg.v_max, robot_radius_m=cfg.robot_radius_m, dt=DT)
     tracker = tracking_mod.Tracker() if cfg.track else None
+    evidence = (tracking_mod.StaticEvidence()
+                if (cfg.track and cfg.track_evidence) else None)
 
     pose_true = world.start
     ranges, valid = ld.scan(world, pose_true, world.movers)
@@ -281,6 +286,9 @@ def run_mission(cfg):
             ii = np.clip((scan_pts[:, 1] / cell).astype(np.int32), 0, map_clear.shape[0] - 1)
             jj = np.clip((scan_pts[:, 0] / cell).astype(np.int32), 0, map_clear.shape[1] - 1)
             static_mask = map_clear[ii, jj] < 0.12
+            if evidence is not None:
+                static_mask = static_mask | evidence.is_static(scan_pts, step)
+                evidence.add(scan_pts, step)
             confirmed = tracker.update(scan_pts, static_mask, DT)
             movers = []
             for m in world.movers:
