@@ -188,7 +188,7 @@ odometry or cleaner returns fixes it.
    It is in the code behind `Config.slam_local_on_rotate`, off, and it goes on once the movers are
    handled.
 
-Six dead ends are kept in the history as negative results rather than deleted:
+Seven dead ends are kept in the history as negative results rather than deleted:
 
 - a stopping-distance veto horizon with displacement-based escape: 4 of 24, nine dynamic contacts;
 - a verification behaviour that rotated on the spot whenever the estimate claimed "arrived": cost
@@ -196,6 +196,12 @@ Six dead ends are kept in the history as negative results rather than deleted:
 - moving-obstacle tracking, twice: the first version confirmed four tracks in five that were walls
   and made the rover worse. It was fixed by testing structure (how much of the view a cluster
   covers) rather than motion, which took precision to 1.00; see the table below.
+- cutting the steering rate before cutting the speed, so that a wall alongside the arc stops the
+  rover crawling: **20 of 24**, and the failures are all four dynamic contacts. It works on the
+  problem it was aimed at, and that is the point of keeping it: both timeouts reach the goal area
+  (10w0 at step 723, 10w1 at 738, against 900 before) and both are then hit by movers. Faster driving
+  is not safer driving while the classifier still misses three movers in four, so speed and mover
+  handling are one problem, and mover handling comes first;
 - a higher speed floor, so that a 30-degree heading error stops costing 80% of the speed. No
   measurable change: the speed law was not the binding constraint, and `10w1` ended 5.9 m from the
   goal instead of 3.8 m;
