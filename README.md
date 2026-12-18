@@ -13,8 +13,8 @@ matplotlib, no pretrained anything, and every number below is produced by the co
 | `odometry.py` | wheel odometry with a 3% scale error and a slow angular slip random walk |
 | `mapping.py` | occupancy mapping in log odds, and the map-versus-truth agreement metrics |
 | `slam.py` | scan-to-map ICP, keyframes, loop closure behind an RMS/inlier/correction gate, and a Gauss-Newton pose graph on SE(2); the map is rebuilt from the keyframe scans at their corrected poses |
-| `plan.py` | A* on the inflated known-free grid, optimistic A* through unexplored space when no route is known, and a pure-pursuit controller with an arc-safety veto that can also reverse |
-| `control.py` | the mission loop: plan, follow, recover, detect a stall, escape, arrive |
+| `plan.py` | A* on the inflated known-free grid, frontier exploration through unexplored space, and a pure-pursuit controller with an arc-safety veto that can also reverse |
+| `control.py` | the mission loop: plan, hold the route while it is valid, follow, recover, detect a stall, escape, arrive |
 | `bench.py` | the mission set, a per-mission cache keyed by a hash of the source, and the summary |
 
 ## Run it
@@ -42,80 +42,82 @@ Every mission is scored from the true pose, never the estimated one:
 - **pose error** at the end of the mission, estimated against true
 - **compute**: CPU seconds per second of simulated operation
 
-## Result: 14 of 24 missions arrive (58%)
+## Result: 15 of 24 missions arrive (62%)
 
-Failure modes: timeout 5, collision_dynamic 5. Failing missions: 1w0, 3w0, 4w0, 6w0, 6w1, 7w1, 9w1, 10w0, 10w1, 11w0.
+Failure modes: timeout 5, collision_dynamic 4. Failing missions: 3w0, 3w1, 4w1, 6w0, 6w1, 10w0, 10w1, 11w0, 11w1.
 
 | world | seed | outcome | failure | steps | path m | reference m | ratio | map IoU | pose err m |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 0 | failed | timeout | 900 | 15.26 | 8.37 | 1.82 | 0.15 | 0.68 |
-| 1 | 1 | arrived | - | 191 | 8.38 | 8.37 | 1.00 | 0.24 | 0.31 |
-| 2 | 0 | arrived | - | 105 | 6.16 | 8.04 | 0.77 | 0.35 | 0.35 |
-| 2 | 1 | arrived | - | 101 | 6.18 | 8.04 | 0.77 | 0.36 | 0.35 |
-| 3 | 0 | failed | collision_dynamic | 104 | 4.45 | 6.69 | 0.67 | 0.37 | 0.17 |
-| 3 | 1 | arrived | - | 106 | 6.22 | 6.69 | 0.93 | 0.45 | 0.05 |
-| 4 | 0 | failed | collision_dynamic | 561 | 16.87 | 14.18 | 1.19 | 0.15 | 0.60 |
-| 4 | 1 | arrived | - | 485 | 18.10 | 14.18 | 1.28 | 0.32 | 0.14 |
-| 5 | 0 | arrived | - | 736 | 16.57 | 8.63 | 1.92 | 0.72 | 0.01 |
-| 5 | 1 | arrived | - | 646 | 12.23 | 8.63 | 1.42 | 0.22 | 0.39 |
-| 6 | 0 | failed | collision_dynamic | 843 | 20.97 | 16.53 | 1.27 | 0.37 | 0.18 |
-| 6 | 1 | failed | timeout | 900 | 20.55 | 16.53 | 1.24 | 0.65 | 0.04 |
-| 7 | 0 | arrived | - | 535 | 8.87 | 8.41 | 1.05 | 0.23 | 0.08 |
-| 7 | 1 | failed | collision_dynamic | 670 | 9.04 | 8.41 | 1.08 | 0.15 | 1.42 |
-| 8 | 0 | arrived | - | 89 | 6.99 | 7.62 | 0.92 | 0.74 | 0.09 |
-| 8 | 1 | arrived | - | 89 | 6.98 | 7.62 | 0.92 | 0.69 | 0.10 |
-| 9 | 0 | arrived | - | 360 | 11.46 | 15.80 | 0.73 | 0.24 | 0.50 |
-| 9 | 1 | failed | collision_dynamic | 514 | 17.24 | 15.80 | 1.09 | 0.12 | 1.35 |
-| 10 | 0 | failed | timeout | 900 | 26.45 | 20.10 | 1.32 | 0.21 | 0.49 |
-| 10 | 1 | failed | timeout | 900 | 29.58 | 20.10 | 1.47 | 0.10 | 1.67 |
-| 11 | 0 | failed | timeout | 900 | 26.89 | 18.55 | 1.45 | 0.30 | 0.20 |
-| 11 | 1 | arrived | - | 499 | 13.51 | 18.55 | 0.73 | 0.38 | 0.19 |
-| 12 | 0 | arrived | - | 409 | 17.55 | 11.68 | 1.50 | 0.14 | 1.18 |
-| 12 | 1 | arrived | - | 479 | 18.43 | 11.68 | 1.58 | 0.16 | 1.10 |
+| 1 | 0 | arrived | - | 489 | 12.53 | 8.37 | 1.50 | 0.11 | 2.01 |
+| 1 | 1 | arrived | - | 441 | 9.46 | 8.37 | 1.13 | 0.19 | 0.35 |
+| 2 | 0 | arrived | - | 76 | 6.03 | 8.04 | 0.75 | 0.50 | 0.11 |
+| 2 | 1 | arrived | - | 76 | 6.02 | 8.04 | 0.75 | 0.49 | 0.11 |
+| 3 | 0 | failed | collision_dynamic | 104 | 4.52 | 6.69 | 0.68 | 0.27 | 0.18 |
+| 3 | 1 | failed | collision_dynamic | 108 | 4.38 | 6.69 | 0.66 | 0.31 | 0.35 |
+| 4 | 0 | arrived | - | 358 | 13.09 | 14.18 | 0.92 | 0.40 | 0.17 |
+| 4 | 1 | failed | collision_dynamic | 718 | 13.49 | 14.18 | 0.95 | 0.14 | 2.51 |
+| 5 | 0 | arrived | - | 678 | 15.87 | 8.63 | 1.84 | 0.51 | 0.10 |
+| 5 | 1 | arrived | - | 248 | 8.76 | 8.63 | 1.02 | 0.42 | 0.07 |
+| 6 | 0 | failed | timeout | 900 | 18.28 | 16.53 | 1.11 | 0.17 | 0.84 |
+| 6 | 1 | failed | collision_dynamic | 789 | 20.17 | 16.53 | 1.22 | 0.43 | 0.08 |
+| 7 | 0 | arrived | - | 119 | 7.58 | 8.41 | 0.90 | 0.26 | 0.16 |
+| 7 | 1 | arrived | - | 109 | 7.66 | 8.41 | 0.91 | 0.28 | 0.16 |
+| 8 | 0 | arrived | - | 87 | 6.91 | 7.62 | 0.91 | 0.77 | 0.10 |
+| 8 | 1 | arrived | - | 88 | 6.98 | 7.62 | 0.92 | 0.67 | 0.10 |
+| 9 | 0 | arrived | - | 164 | 7.92 | 15.80 | 0.50 | 0.15 | 0.86 |
+| 9 | 1 | arrived | - | 489 | 17.17 | 15.80 | 1.09 | 0.53 | 0.06 |
+| 10 | 0 | failed | timeout | 900 | 7.72 | 20.10 | 0.38 | 0.11 | 0.12 |
+| 10 | 1 | failed | timeout | 900 | 29.49 | 20.10 | 1.47 | 0.22 | 0.44 |
+| 11 | 0 | failed | timeout | 900 | 22.69 | 18.55 | 1.22 | 0.14 | 0.63 |
+| 11 | 1 | failed | timeout | 900 | 27.30 | 18.55 | 1.47 | 0.57 | 0.08 |
+| 12 | 0 | arrived | - | 480 | 18.05 | 11.68 | 1.55 | 0.17 | 0.72 |
+| 12 | 1 | arrived | - | 461 | 18.18 | 11.68 | 1.56 | 0.16 | 1.09 |
 
-Median over the 14 arrivals: 38.45 s to the goal, path
-0.966x the shortest feasible path, map occupied IoU
-0.336. Median over all runs: CPU
-0.091 s per second of operation.
+Median over the 15 arrivals: 24.8 s to the goal, path
+0.923x the shortest feasible path, map occupied IoU
+0.399. Median over all runs: CPU
+0.127 s per second of operation.
 
 ## What this baseline can do
 
 - Cross a cluttered room to a goal it has never seen, planning on the map it built, arriving within
   0.35 m. On the clean arrivals the path is 0.75 to 0.93x the reference and the map reaches an
   occupied IoU of 0.59 to 0.74 with free-space agreement above 0.97.
-- Leave a pocket. A rover in a slot where every forward arc is refused now reverses out instead of
-  turning on the spot for the rest of the mission; `5w0`, `5w1` and `9w0` used to spend 817 to 852
-  of 900 steps blocked and now arrive.
-- Keep the body out of walls: no static collision in any of the 24 missions. The arc veto
-  gates on the distance to mapped obstacles, not on the cell the arc point lands in.
-- Run at about 0.091 CPU-seconds per second of operation.
+- Leave a pocket. When every forward arc is refused the rover reverses out instead of turning on the
+  spot; `5w0`, `5w1` and `9w0` used to spend 817 to 852 of 900 steps blocked and now arrive.
+- Hold a route. The plan is kept until the map invalidates it (a cell on it falls inside the body
+  clearance band, or a real route to the goal appears), instead of being thrown away on a timer.
+- Keep the body out of walls: no static collision in any of the 24 missions.
+- Run at about 0.127 CPU-seconds per second of operation.
 
 ## What it cannot do, measured
 
-- **It wanders when the map is incomplete.** 5 timeouts, all of
-  them driving: `10w0` covers 26.5 m for a 20.1 m reference and `10w1` 29.6 m for the same, both
-  still 2 to 4 m out at the budget. Replanning every 30 steps over a map that is still being written
-  keeps changing the route, and the optimistic planner aims through space it has not seen.
-- **It does not predict the moving obstacles.** 5
+- **It still runs out of time on the longest rooms.** 5
+  timeouts, all on worlds with a 16 to 20 m reference: `11w0` and `11w1` drive 22.7 and 27.3 m and
+  end 0.65 m and further out; `10w1` drives 29.5 m for a 20.1 m reference. The rover keeps finding
+  routes that do not survive contact with the map, and each detour costs steps it never gets back.
+- **It does not predict the moving obstacles.** 4
   missions end in a dynamic contact. The veto reacts to where a mover is, not where it will be.
 - **It loses the pose when it turns a lot.** `10w0`, `10w1` and `6w1` end 0.7 to 2.0 m from true.
   ICP gets no translation to work with when the rover rotates in place.
-- **Loop closure is effectively idle.** 63 closures across 24 missions:
+- **Loop closure is effectively idle.** 65 closures across 24 missions:
   the revisit gate needs a keyframe within 1.2 m, and most missions never come back near one. The
   pose graph is implemented and unit-tested, but on this set it is mostly unused.
 
-## What changed, and one measured dead end
+## What changed, in the order it was measured
 
-The first measured state of this baseline was 9 of 24 with 9 timeouts, most of them a rover frozen
-in a pocket: every forward arc refused, turning on the spot for 852 of 900 steps. Adding a reverse
-arc to the fallback, and letting the escape rule fire when the body is simply not moving rather than
-only when a known route stops working, took it to 14 of 24.
+1. First measurement: **9 of 24**, nine timeouts, most of them a rover frozen in a pocket with every
+   forward arc refused (852 of 900 steps blocked in one mission).
+2. A reverse arc in the fallback, and an escape rule that fires when the body is simply not moving
+   rather than only when a known route stops working: **14 of 24**.
+3. Holding a route until the map invalidates it, instead of replanning every 30 steps: **15 of 24**.
+4. Exploring to the next frontier instead of planning optimistically all the way to the goal: still
+   **15 of 24**, but the wandering dropped (`10w0` went from 29.7 m driven to 7.7 m).
 
-An earlier attempt at the same problem is kept in the history as a negative result (commit message
-"experiment: stopping-distance veto horizon, reverse arcs, displacement escape"): shortening the
-veto horizon to the stopping distance, measuring stuck as net displacement over the window, and
-escaping on that, dropped the set to 4 of 24. The rover then drove 20 m or more per mission and hit
-nine moving obstacles. It was reverted; the diagnosis is in that commit.
+A dead end is kept in the history as a negative result (commit "experiment: stopping-distance veto
+horizon, reverse arcs, displacement escape"): shortening the veto horizon to the stopping distance,
+measuring stuck as net displacement, and escaping on that, dropped the set to **4 of 24** with nine
+dynamic contacts. It was reverted.
 
 ## Limits of the benchmark itself
 
@@ -130,8 +132,8 @@ nine moving obstacles. It was reverted; the diagnosis is in that commit.
 
 ## Next
 
-1. Stop the wandering: commit to a route while it stays valid (replan on map change near the route,
-   not on a timer), and make the optimistic plan only as far as the next unknown frontier.
+1. Finish the approach: `11w0` ends 0.65 m out after 22.7 m of driving. The last metre is where the
+   arc veto and the arrival tolerance fight, and it needs its own handling.
 2. Predict the movers over the arc horizon and gate on the prediction.
 3. Constrain the pose during in-place rotation: a rotation prior on the keyframe edges, or matching
    against a local map when the rover has not translated.

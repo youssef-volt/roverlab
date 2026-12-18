@@ -161,7 +161,22 @@ def run_mission(cfg):
         dist_goal = math.hypot(pose_est[0] - goal[0], pose_est[1] - goal[1])
         cell = world.cell_m
 
-        need_plan = (path is None or step % REPLAN_EVERY == 0 or blocked >= BLOCKED_REPLAN)
+        # A route is kept until something invalidates it. Replanning on a timer over a map that is
+        # still being written throws away a good route every few seconds, and that is how the rover
+        # ended up driving 26 m for a 20 m reference: every replan could pick a different way round.
+        need_plan = path is None or blocked >= BLOCKED_REPLAN
+        if not need_plan and step % 5 == 0:
+            idx = plan.nearest_path_index(path, cell, pose_est)
+            need_plan = plan.path_blocked(path, map_clear, cell,
+                                          cfg.robot_radius_m + plan.PLANNING_MARGIN_M, idx)
+            if not need_plan and not path_is_goal:
+                strict_now = plan.plan_free_mask(front.map.occupied_mask(),
+                                                 front.map.unknown_mask(), cell,
+                                                 cfg.robot_radius_m, goal, pose_est)
+                rover_cell = (int(pose_est[1] / cell), int(pose_est[0] / cell))
+                goal_cell = (int(goal[1] / cell), int(goal[0] / cell))
+                if plan.astar(strict_now, rover_cell, goal_cell) is not None:
+                    need_plan = True
         if need_plan and escape_left == 0:
             occ = front.map.occupied_mask()
             unknown = front.map.unknown_mask()
@@ -176,17 +191,23 @@ def run_mission(cfg):
             else:
                 # No known route to the goal. Head for it through the unexplored, which is both the
                 # fastest way to find a route and the way a rover in a pocket gets a direction.
+                # Explore to the next frontier, not to the goal: a plan through unexplored space
+                # assumes it is passable, and committing to a long one is how the rover drove 30 m
+                # for a 20 m reference and ran out of budget. A frontier is a place it can actually
+                # see, weighted toward the goal, and the route is replanned when the map says more.
                 optimistic = plan.optimistic_free(occ, cell, cfg.robot_radius_m, goal, pose_est)
-                path = plan.astar(optimistic, rover_cell, goal_cell)
+                tgt = plan.frontier_target(optimistic, unknown, cell, rover_cell, goal)
+                if tgt is None:
+                    tgt = plan.nearest_unknown(optimistic, unknown, cell, rover_cell)
+                path = plan.astar(optimistic, rover_cell, tgt) if tgt is not None else None
                 if path is not None:
                     cnt["plans"] += 1
-                    cnt["plans_optimistic"] += 1
+                    cnt["plans_to_frontier"] += 1
                 else:
-                    tgt = plan.nearest_unknown(optimistic, unknown, cell, rover_cell)
-                    path = plan.astar(optimistic, rover_cell, tgt) if tgt is not None else None
+                    path = plan.astar(optimistic, rover_cell, goal_cell)
                     if path is not None:
                         cnt["plans"] += 1
-                        cnt["plans_to_frontier"] += 1
+                        cnt["plans_optimistic"] += 1
                     else:
                         cnt["plans_failed"] += 1
             if blocked >= BLOCKED_REPLAN:

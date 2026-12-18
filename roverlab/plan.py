@@ -261,6 +261,30 @@ def segment_clear(a, b, map_clear, cell_m, need_m, samples=8):
     return True
 
 
+def path_blocked(path, map_clear, cell_m, need_m, from_index=0):
+    """Is any remaining cell of this path now inside the body-clearance band of a mapped obstacle?"""
+    n = map_clear.shape[0]
+    for k in range(max(0, from_index), len(path), 2):
+        i, j = path[k]
+        i = min(max(int(i), 0), n - 1)
+        j = min(max(int(j), 0), n - 1)
+        if map_clear[i, j] < need_m:
+            return True
+    return False
+
+
+def nearest_path_index(path, cell_m, pose):
+    """Index of the path cell closest to the rover, so the path behind it can be ignored."""
+    best, best_d = 0, float("inf")
+    for k, (i, j) in enumerate(path):
+        d = (j + 0.5) * cell_m - pose[0]
+        e = (i + 0.5) * cell_m - pose[1]
+        dd = d * d + e * e
+        if dd < best_d:
+            best, best_d = k, dd
+    return best
+
+
 def carrot_on_path(path, cell_m, pose, lookahead_m=0.9, map_clear=None, need_m=0.18,
                    min_m=0.30):
     """The point on the path about `lookahead_m` ahead of the rover, measured along the path."""
