@@ -21,7 +21,7 @@ CASES = [
     (8, 0, "a short clean run"),
     (12, 1, "a long run that comes back on itself"),
     (7, 0, "the mission the matcher used to fail on"),
-    (6, 0, "explores away from the goal, then meets a mover"),
+    (6, 1, "the mission that pays for the extra caution"),
 ]
 
 

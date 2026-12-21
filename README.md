@@ -39,8 +39,8 @@ drawn by hand. Each panel re-runs its mission and draws the ground truth, the ma
 
 The two arrivals show the map tracking the walls closely, and `7w0` is worth a second look: it used
 to be the worst mission in the set at 0.82 m of pose error, and the estimated path now sits on the
-true one. `6w0` is the one dynamic contact left: the rover explores away from the goal and meets a
-mover it never tracked.
+true one. `6w1` is the one that pays for the mover handling: it arrives when the rover ignores movers and
+times out when it does not, which is the trade the set cannot resolve on its own.
 
 ![map accuracy and pose error per mission](figures/map_quality.png)
 
@@ -66,7 +66,7 @@ Every mission is scored from the true pose, never the estimated one:
 
 ## Result: 21 of 24 missions arrive (88%)
 
-Failure modes: timeout 2, collision_dynamic 1. Failing missions: 6w0, 10w0, 10w1.
+Failure modes: timeout 3. Failing missions: 6w1, 10w0, 10w1. No dynamic contact in any of the 24.
 
 | world | seed | outcome | failure | steps | path m | reference m | ratio | map IoU | pose err m |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -78,10 +78,10 @@ Failure modes: timeout 2, collision_dynamic 1. Failing missions: 6w0, 10w0, 10w1
 | 3 | 1 | arrived | - | 77 | 5.93 | 6.69 | 0.89 | 0.82 | 0.04 |
 | 4 | 0 | arrived | - | 191 | 10.47 | 14.18 | 0.74 | 0.73 | 0.06 |
 | 4 | 1 | arrived | - | 304 | 11.92 | 14.18 | 0.84 | 0.92 | 0.01 |
-| 5 | 0 | arrived | - | 576 | 14.44 | 8.63 | 1.67 | 0.94 | 0.00 |
+| 5 | 0 | arrived | - | 585 | 14.78 | 8.63 | 1.71 | 0.93 | 0.00 |
 | 5 | 1 | arrived | - | 384 | 10.72 | 8.63 | 1.24 | 0.92 | 0.01 |
-| 6 | 0 | failed | collision_dynamic | 770 | 18.11 | 16.53 | 1.10 | 0.61 | 0.06 |
-| 6 | 1 | arrived | - | 841 | 28.75 | 16.53 | 1.74 | 0.54 | 0.09 |
+| 6 | 0 | arrived | - | 848 | 27.93 | 16.53 | 1.69 | 0.55 | 0.09 |
+| 6 | 1 | failed | timeout | 900 | 23.91 | 16.53 | 1.45 | 0.47 | 0.10 |
 | 7 | 0 | arrived | - | 189 | 8.62 | 8.41 | 1.03 | 0.66 | 0.07 |
 | 7 | 1 | arrived | - | 129 | 7.78 | 8.41 | 0.93 | 0.87 | 0.02 |
 | 8 | 0 | arrived | - | 87 | 6.91 | 7.62 | 0.91 | 0.92 | 0.02 |
@@ -89,7 +89,7 @@ Failure modes: timeout 2, collision_dynamic 1. Failing missions: 6w0, 10w0, 10w1
 | 9 | 0 | arrived | - | 213 | 9.08 | 15.80 | 0.57 | 0.90 | 0.01 |
 | 9 | 1 | arrived | - | 261 | 9.84 | 15.80 | 0.62 | 0.91 | 0.01 |
 | 10 | 0 | failed | timeout | 900 | 23.83 | 20.10 | 1.19 | 0.96 | 0.00 |
-| 10 | 1 | failed | timeout | 900 | 27.89 | 20.10 | 1.39 | 0.76 | 0.05 |
+| 10 | 1 | failed | timeout | 900 | 24.21 | 20.10 | 1.20 | 0.77 | 0.05 |
 | 11 | 0 | arrived | - | 178 | 7.42 | 18.55 | 0.40 | 0.57 | 0.11 |
 | 11 | 1 | arrived | - | 180 | 7.64 | 18.55 | 0.41 | 0.81 | 0.03 |
 | 12 | 0 | arrived | - | 328 | 16.58 | 11.68 | 1.42 | 0.72 | 0.05 |
@@ -97,6 +97,12 @@ Failure modes: timeout 2, collision_dynamic 1. Failing missions: 6w0, 10w0, 10w1
 
 Median over all runs: path 0.908x the shortest feasible path, map occupied IoU 0.872, final pose
 error 0.020 m, and 0.24 CPU-seconds per second of operation.
+
+The count is the same as the previous baseline and the missions are not. `6w0`, which used to end in
+a contact with a mover it never tracked, now arrives: the classifier was discarding it because a
+mover 0.7 m away covers more of the view than the fixed gate allowed. `6w1` used to arrive at step 841
+of 900 and now times out, because a rover that avoids the movers it can see spends steps it did not
+have. Zero contacts and three timeouts replaces one contact and two timeouts.
 
 ## Degradation sweeps
 
@@ -155,9 +161,9 @@ odometry or cleaner returns fixes it.
   estimate is fine (0.00 and 0.05 m); they drive 23.8 m and 27.9 m of a 20.1 m reference and end 6.1
   and 3.8 m short. The cause is speed: the arc veto throttles the rover to 0.12 to 0.18 m/s against
   a 0.8 m/s ceiling whenever a wall is near the arc it wants to drive.
-- **See a mover coming from across the room.** `6w0` ends in a dynamic contact at step 830. With 180
-  beams a 0.3 m mover at 6 m is two or three returns, so this is the sensor, not the classifier, and
-  the counters in the classifier section show it.
+- **See a mover coming from across the room.** No mission ends in a contact any more, but the
+  classifier still confirms only a third of the movers it can see (recall 0.33), and the ones it
+  misses are the distant ones. A denser lidar does not help: 720 beams measured the same as 180.
 - **Detour efficiently.** The worst arrival drives 1.74x the reference. Exploration is greedy per
   frontier and the cost weights are fixed, so a frontier that looks cheap now can cost a detour
   later.
@@ -189,7 +195,12 @@ odometry or cleaner returns fixes it.
    an arrival in 189 steps with zero match failures, and the set to **21 of 24**. Median map IoU
    0.66 to 0.87, median pose error 0.061 to 0.020 m.
 
-9. Local-map matching while the rover turns on the spot, so the pose is held by the last few
+9. A view-span gate that scales with the cluster's own fitted radius and range, instead of a fixed
+   0.55 rad. A mover 0.7 m away covers 0.9 rad of the view, so the fixed gate was discarding the
+   movers close enough to hit and keeping the distant ones. Recall 0.27 to 0.33 at precision 0.99,
+   and `6w0` becomes an arrival at step 848 after failing in every configuration for three days.
+
+10. Local-map matching while the rover turns on the spot, so the pose is held by the last few
    keyframes instead of by every error the whole map has accumulated. It fixes the pose it was aimed
    at (`7w0`'s final error 0.82 to 0.09 m, one mission 825 to 255 steps) and it measures **19 of
    24**: a rover that knows where it is drives confidently into moving obstacles it cannot predict.
@@ -255,6 +266,7 @@ fraction of movers the lidar has returns on that carry a track. 4 worlds x 500 s
 | plus an angular-span test | 0.45 | 0.25 | 0.09 to 0.30 m |
 | plus radius, point-count and age gates, single-linkage clusters | **1.00** | 0.22 | 0.08 to 0.17 m |
 | plus a longer memory for an occluded track (6 missed steps) and a shorter age gate (4) | **0.99** | 0.27 | 0.08 to 0.17 m |
+| plus a view-span gate that scales with the fitted disc instead of a fixed angle | **0.99** | 0.33 | 0.08 to 0.17 m |
 
 The test that mattered was structural, not kinematic: a mover is a small disc, so it covers a small
 angle of the view, while a wall covers a lot of it. Velocity, travel and a wall-evidence filter all
@@ -262,12 +274,21 @@ failed to separate them (the first three rows), because a wall's returns enter t
 soon as the rover sees a part of it the map has not drawn yet. Precision of 0.99 with recall of 0.27
 means the rover almost never mistakes a wall for a mover, and misses three movers in four.
 
-Recall is not limited by the gates, and the counters say so: over four worlds the first gate rejects
-2359 clusters for having fewer than four returns, and loosening the point minimum to three moves
-recall from 0.23 to 0.24 while precision falls to 0.99. That is the sensor, not the classifier: with
-180 beams over 270 degrees, a 0.3 m mover at 6 m covers two or three beams, and no amount of gating
-recovers a shape from that. This classifier tracks movers at close range, which is where avoiding
-them matters, and it will not track them across the room.
+Two things I believed about that recall number were wrong, and both were measured.
+
+The first was that the gates were not the limit. Over four worlds the first gate rejects 2359
+clusters for having fewer than four returns, so I loosened the point minimum to three: recall moved
+from 0.23 to 0.24. It looked like a sensor limit, and I wrote that down.
+
+The second was that a denser lidar would fix it. I re-ran all 24 missions with 720 beams instead of
+180, four times the resolution: the same 21 of 24, the same three failures, at the same steps, with
+the same medians, and the classifier's recall did not move either. The beam count was not the limit.
+
+What was the limit was my own view-span gate, and it was rejecting exactly the wrong thing. It threw
+away any cluster covering more than 0.55 rad of the view, but a disc covers more of the view the
+closer it is: a 0.3 m mover at 0.7 m spans 0.9 rad. The gate kept the movers across the room and
+discarded the ones close enough to hit. Scaling it with the fitted disc's own radius and range took
+recall to 0.33 at the same precision, and turned `6w0` from a contact into an arrival.
 
 That precision is what makes the gate safe to turn on: `Config.use_mover_gate` is on by default, and
 a confirmed track's own returns stop counting as walls while the arc veto has to stay clear of where
@@ -289,9 +310,10 @@ merges into the wall's cluster and is lost.
 ## State
 
 This is a finished baseline, not a working rover and not an abandoned one. It arrives on 21 of the
-24 benchmark missions, and it is frozen here: every further change I have tried on the same 24
-missions has moved the failure from one mission to another without reducing the count, and seven of
-those attempts are recorded above with their numbers.
+24 benchmark missions, and the count has not moved in nine configurations: every further change
+moves the failure from one mission to another without reducing it, and seven of those attempts are
+recorded above with their numbers. What did change, and is worth having, is the kind of failure: the
+set now has no dynamic contact at all, where it used to have one.
 
 The three missions it fails, and why:
 
@@ -304,10 +326,10 @@ The three missions it fails, and why:
   speed, and a slower arc is a shorter one that fits. A change that cuts the steering rate before
   the speed removes both timeouts and adds three mover contacts, so it is in the negative results
   rather than the code.
-- **6w0 (dynamic contact, at step 830).** The mover is one the classifier never tracked. With 180
-  beams, a 0.3 m mover at 6 m covers two or three beams, so this is the sensor's angular resolution
-  and not a tuning problem. Recall is 0.27 and bounded from above by the beam count; I measured that
-  rather than assumed it, and the counters are in the classifier section.
+- **6w1 (timeout).** It used to arrive at step 841 of 900. Now that the rover sees and avoids the
+  movers it used to drive through, it spends those steps and runs out. This is the honest cost of the
+  fix above: the same count, one fewer contact, one more timeout, and a mission that was always on
+  the edge of the budget.
 
 What would move it, in order of how much I would expect from each:
 
