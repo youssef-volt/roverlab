@@ -114,13 +114,23 @@ class Tracker:
             if len(arr) < MIN_POINTS:
                 REJECT["few"] += 1
                 continue
+            fit = circle_fit(arr)
             if pose is not None:
                 ang = np.arctan2(arr[:, 1] - pose[1], arr[:, 0] - pose[0])
                 rel = np.angle(np.exp(1j * (ang - pose[2])))
-                if float(rel.max() - rel.min()) > MAX_VIEW_RAD:
+                span = float(rel.max() - rel.min())
+                # A disc covers more of the view the closer it is: 0.3 m at 0.7 m covers 0.9 rad, so
+                # a fixed 0.55 rad gate threw away exactly the movers that were close enough to hit.
+                # The gate now asks whether the span is wider than the fitted disc can explain.
+                allowed = MAX_VIEW_RAD
+                if fit is not None:
+                    d = math.hypot(fit[0] - pose[0], fit[1] - pose[1])
+                    if d > 1e-3:
+                        expected = 2.0 * math.asin(min(0.95, fit[2] / d))
+                        allowed = max(allowed, 2.0 * expected)
+                if span > allowed:
                     REJECT["span"] += 1
                     continue
-            fit = circle_fit(arr)
             if fit is not None:
                 if not (MIN_RADIUS_M <= fit[2] <= MAX_RADIUS_M):
                     REJECT["radius"] += 1
